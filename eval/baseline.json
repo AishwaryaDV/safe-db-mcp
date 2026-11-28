@@ -4,30 +4,30 @@
   "analyst_prompt": "final_query",
   "model": "claude-sonnet-5-5",
   "backend": "claude_sdk",
-  "source_run": "tune-default-claude_sdk-replay-20261128T172653",
+  "source_run": "tune-default-claude_sdk-replay-20261128T185825",
   "mode": "replay",
-  "execution_accuracy": 0.6154,
+  "execution_accuracy": 0.6923,
   "metrics": {
     "questions": 30,
     "scored": 26,
     "excluded_unscorable": 4,
-    "execution_accuracy": 0.6154,
+    "execution_accuracy": 0.6923,
     "audited_scored": 23,
-    "audited_execution_accuracy": 0.6957,
+    "audited_execution_accuracy": 0.7826,
     "first_try_valid_rate": 1.0,
     "recovery_rate": 0.0,
     "blocked_query_rate": 0.0,
-    "tool_calls_mean": 3.63,
+    "tool_calls_mean": 3.5,
     "tool_calls_p95": 4.0,
-    "latency_ms_mean": 10466.8,
-    "latency_ms_p95": 13377.8,
-    "tokens_in_mean": 122331.7,
-    "tokens_out_mean": 900.4,
+    "latency_ms_mean": 9346.6,
+    "latency_ms_p95": 11997.0,
+    "tokens_in_mean": 121512.1,
+    "tokens_out_mean": 708.6,
     "accuracy_by_difficulty": {
       "easy": 0.875,
-      "extra": 0.4286,
+      "extra": 0.5714,
       "hard": 0.6667,
-      "medium": 0.5
+      "medium": 0.625
     }
   }
 }
