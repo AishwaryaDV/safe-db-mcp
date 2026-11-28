@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 from safedb import __version__, audit, db, executor
 from safedb.config import AppConfig, Settings, load_config
-from safedb.tool_descriptions import TOOL_DESCRIPTIONS
+from safedb.tool_descriptions import tool_descriptions
 
 # --- Tool output models ------------------------------------------------------
 
@@ -155,9 +155,10 @@ def build_server(config: AppConfig) -> MCPServer:
     """Build the MCP server bound to a given config."""
     audit.init_db(config.audit_db)
     hints_enabled = Settings().hints == "on"
+    descriptions = tool_descriptions()
     mcp = MCPServer("safe-db-mcp", version=__version__)
 
-    @mcp.tool(name="list_databases", description=TOOL_DESCRIPTIONS["list_databases"])
+    @mcp.tool(name="list_databases", description=descriptions["list_databases"])
     def list_databases() -> DatabasesList:
         with _audit_call(config, "list_databases"):
             infos: list[DatabaseInfo] = []
@@ -172,7 +173,7 @@ def build_server(config: AppConfig) -> MCPServer:
                 )
             return DatabasesList(databases=infos)
 
-    @mcp.tool(name="describe_schema", description=TOOL_DESCRIPTIONS["describe_schema"])
+    @mcp.tool(name="describe_schema", description=descriptions["describe_schema"])
     def describe_schema(
         database: str, table: str | None = None, sample_rows: int | None = None
     ) -> SchemaResult:
@@ -204,7 +205,7 @@ def build_server(config: AppConfig) -> MCPServer:
                 conn.close()
             return SchemaResult(database=database, tables=tables)
 
-    @mcp.tool(name="run_query", description=TOOL_DESCRIPTIONS["run_query"])
+    @mcp.tool(name="run_query", description=descriptions["run_query"])
     def run_query(database: str, sql: str, max_rows: int | None = None) -> executor.QueryResult:
         with _audit_call(config, "run_query", database=database, sql=sql) as rec:
             try:
@@ -236,7 +237,7 @@ def build_server(config: AppConfig) -> MCPServer:
             rec["elapsed_ms"] = result.elapsed_ms
             return result
 
-    @mcp.tool(name="explain_query", description=TOOL_DESCRIPTIONS["explain_query"])
+    @mcp.tool(name="explain_query", description=descriptions["explain_query"])
     def explain_query(database: str, sql: str) -> executor.ExplainResult:
         with _audit_call(config, "explain_query", database=database, sql=sql) as rec:
             try:

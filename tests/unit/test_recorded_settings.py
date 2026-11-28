@@ -14,6 +14,7 @@ def test_snapshot_round_trips_through_the_env(monkeypatch):
     assert snap == {
         "analyst_prompt": "baseline",
         "hints": "off",
+        "tool_descriptions": "v1",
         "server_config": "eval/eval_config.yaml",
         "trial": 2,
     }

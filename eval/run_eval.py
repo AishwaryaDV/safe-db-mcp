@@ -55,7 +55,11 @@ def _load_split(split: str) -> list[dict[str, Any]]:
 
 # Settings that change what the model sees, and the env var that sets each one. Every run records
 # their values so it can be replayed later even after a default changes.
-RECORDED_SETTINGS = {"analyst_prompt": "ANALYST_PROMPT", "hints": "HINTS"}
+RECORDED_SETTINGS = {
+    "analyst_prompt": "ANALYST_PROMPT",
+    "hints": "HINTS",
+    "tool_descriptions": "TOOL_DESCRIPTIONS",
+}
 
 
 def _settings_snapshot(config_path: str, trial: int) -> dict[str, Any]:

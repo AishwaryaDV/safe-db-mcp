@@ -34,6 +34,7 @@
     "analyst_prompt": "baseline",
     "hints": "off",
     "server_config": "eval/eval_config.yaml",
-    "trial": 1
+    "trial": 1,
+    "tool_descriptions": "v1"
   }
 }
