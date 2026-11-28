@@ -92,8 +92,9 @@ unless the question implies ordering.
 4 of the 30 questions are excluded as *unscorable* (their gold query returns an empty result on
 the shipped database — a known Spider `flight_2` whitespace quirk — so there is nothing to match
 against). Accuracy is computed over the 26 scorable questions. Accuracy by difficulty:
-easy 62.5%, medium 50%, hard 0%, extra 28.6%. The remaining misses are genuine (e.g. mis-reading
-"on average", returning ties without a `LIMIT`); see [`docs/PROBLEMS_LOG.md`](docs/PROBLEMS_LOG.md).
+easy 62.5%, medium 50%, hard 0%, extra 28.6%. Many of the remaining misses are the model
+answering *more* than was asked rather than answering wrongly; see
+[What it got wrong](#what-it-got-wrong).
 
 ### Reproduce it — no API key, no tokens
 
@@ -106,6 +107,46 @@ make eval        # replays the committed cache, recomputes 42.3%, fails on >3pt 
 
 `live` mode calls the model and `record` writes the cache; `replay` (above) is deterministic.
 See [`docs/USAGE.md`](docs/USAGE.md) for running your own experiments and the holdout split.
+
+## What it got wrong
+
+Five real failures from building and running the eval. Question ids refer to
+[`eval/questions/slice.jsonl`](eval/questions/slice.jsonl) and the committed run in
+[`eval/results/baseline-tune/`](eval/results/baseline-tune/). More in
+[`docs/PROBLEMS_LOG.md`](docs/PROBLEMS_LOG.md).
+
+1. **The gold answers were wrong for four questions.** The Spider `flight_2` database stores
+   airport codes with trailing spaces, so the gold SQL's exact-match join returns nothing. The
+   model noticed the padding, used `TRIM(...)`, and got real rows, which scored as a miss
+   against an empty gold.
+   *Change:* empty-gold questions are marked unscorable and excluded from accuracy
+   (`excluded_unscorable` in `run.json`), re-scored for free through replay.
+
+2. **The model shows its work, and the strict scorer counts that as wrong.** Asked "What is
+   the year that had the most concerts?" (q015), it returned the year *and* the count. Result
+   sets are compared as tuples, so an extra column is a mismatch even when the answer is right.
+   The same pattern appears in q019, q025, q027 and q029.
+   *Change:* not yet fixed. The scorer stays strict on purpose; the planned fix is in the
+   `analyst` prompt and tool descriptions ("return only the columns the question asks for"),
+   measured as its own experiment.
+
+3. **It hedges on "the most" with `LIMIT 5`.** For "the stadium with the most concerts"
+   (q016, q020) and "the shop with the most employees" (q027), the model returned the top five
+   to be safe about ties, where the question asks for one.
+   *Change:* not yet fixed; same prompt experiment as above.
+
+4. **The safety layer's row cap cost a correct answer.** q006 ("all left-handed players in
+   order of birth date") has a 487-row gold result. The model wrote the same SQL as the gold,
+   but the server's default 100-row cap truncated it. This is the safety/accuracy trade-off
+   the eval exists to expose.
+   *Change:* kept deliberately. The cap is the point of the server; the result carries
+   `truncated: true`, and the README reports the miss instead of raising the cap to win it back.
+
+5. **The leak detector flagged the model for being right.** The test that proves `gold_sql`
+   never reaches the model also fired when the model independently wrote SQL identical to the
+   gold.
+   *Change:* the leak check now inspects only content the harness authors (system prompt and
+   question), not the model's own tool calls or the results derived from them.
 
 ## Dashboard
 
