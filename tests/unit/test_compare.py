@@ -56,5 +56,5 @@ def test_format_summary_aggregates_trials():
             meta("final_query", 1, 0.6),
         ]
     )
-    assert "| baseline | tune | 3 | 0.4 | 0.3 | 0.5 |" in table
-    assert "| final_query | tune | 1 | 0.6 | 0.6 | 0.6 |" in table
+    assert "| baseline [v1] | tune | 3 | 0.4 | 0.3 | 0.5 |" in table
+    assert "| final_query [v1] | tune | 1 | 0.6 | 0.6 | 0.6 |" in table

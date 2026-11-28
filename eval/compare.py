@@ -18,6 +18,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = REPO_ROOT / "eval" / "results"
 
 
+def label(meta: dict[str, Any]) -> str:
+    """Experiment name plus its tool-description version, so runs that differ only in tool
+    wording are not merged (runs recorded before versioning used v1)."""
+    version = (meta.get("settings") or {}).get("tool_descriptions", "v1")
+    return f"{meta.get('experiment', '?')} [{version}]"
+
+
 def load_runs(run_ids: list[str] | None) -> list[dict[str, Any]]:
     if run_ids:
         return [json.loads((RESULTS_DIR / rid / "run.json").read_text()) for rid in run_ids]
@@ -26,7 +33,7 @@ def load_runs(run_ids: list[str] | None) -> list[dict[str, Any]]:
     ]
     latest: dict[tuple[str, str, int], dict[str, Any]] = {}
     for meta in sorted(metas, key=lambda m: m.get("date", "")):
-        key = (meta.get("experiment", "?"), meta["split"], meta.get("trial", 1))
+        key = (label(meta), meta["split"], meta.get("trial", 1))
         latest[key] = meta  # keep the newest per (experiment, split, trial)
     return list(latest.values())
 
@@ -39,13 +46,11 @@ def format_table(metas: list[dict[str, Any]]) -> str:
     )
     sep = "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
     lines = [header, sep]
-    order = sorted(
-        metas, key=lambda m: (m.get("experiment", ""), m.get("split", ""), m.get("trial", 1))
-    )
+    order = sorted(metas, key=lambda m: (label(m), m.get("split", ""), m.get("trial", 1)))
     for meta in order:
         m = meta["metrics"]
         lines.append(
-            f"| {meta.get('experiment', '?')} | {meta['split']} | {meta.get('trial', 1)} "
+            f"| {label(meta)} | {meta['split']} | {meta.get('trial', 1)} "
             f"| {meta.get('model', '?')} "
             f"| {m['execution_accuracy']} | {m.get('audited_execution_accuracy', '—')} "
             f"| {m['first_try_valid_rate']} | {m['recovery_rate']} "
@@ -58,7 +63,7 @@ def format_summary(metas: list[dict[str, Any]]) -> str:
     """Execution accuracy across repeat trials per (experiment, split): n, mean, min, max."""
     groups: dict[tuple[str, str], list[tuple[float, float | None]]] = {}
     for meta in metas:
-        key = (meta.get("experiment", "?"), meta["split"])
+        key = (label(meta), meta["split"])
         m = meta["metrics"]
         groups.setdefault(key, []).append(
             (m["execution_accuracy"], m.get("audited_execution_accuracy"))
