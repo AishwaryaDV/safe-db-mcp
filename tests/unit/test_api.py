@@ -101,6 +101,7 @@ def test_eval_runs_and_questions(client):
     runs = tc.get("/api/eval/runs").json()["runs"]
     assert runs[0]["run_id"] == "run1"
     assert runs[0]["trial"] == 1  # runs recorded before --trial existed count as trial 1
+    assert runs[0]["tool_descriptions"] == "v1"  # pre-versioning runs used v1
     qs = tc.get("/api/eval/runs/run1/questions?result=mismatch").json()["questions"]
     assert len(qs) == 1 and qs[0]["id"] == "q002"
     # gold is attached for the drilldown

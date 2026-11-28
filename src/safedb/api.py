@@ -178,7 +178,14 @@ def create_app(
             meta = json.loads(path.read_text())
             runs.append(
                 {k: meta.get(k) for k in ("run_id", "split", "experiment", "model", "date")}
-                | {"trial": meta.get("trial", 1), "metrics": meta.get("metrics")}
+                | {
+                    "trial": meta.get("trial", 1),
+                    # runs recorded before tool descriptions were versioned used v1
+                    "tool_descriptions": (meta.get("settings") or {}).get(
+                        "tool_descriptions", "v1"
+                    ),
+                    "metrics": meta.get("metrics"),
+                }
             )
         runs.sort(key=lambda m: m.get("date") or "", reverse=True)
         return {"runs": runs}
