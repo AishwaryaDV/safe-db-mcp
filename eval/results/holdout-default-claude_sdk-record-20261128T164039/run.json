@@ -14,7 +14,7 @@
     "questions": 20,
     "scored": 20,
     "excluded_unscorable": 0,
-    "execution_accuracy": 0.75,
+    "execution_accuracy": 0.8,
     "first_try_valid_rate": 1.0,
     "recovery_rate": 0.0,
     "blocked_query_rate": 0.0,
@@ -28,7 +28,7 @@
       "easy": 0.8,
       "extra": 0.8,
       "hard": 0.8,
-      "medium": 0.6
+      "medium": 0.8
     }
   }
 }
