@@ -286,6 +286,7 @@ The comparison also added eight tests (#33–40): transaction control, `REINDEX`
 - [`docs/USAGE.md`](docs/USAGE.md) — install and usage
 - [`docs/PROJECT_A.md`](docs/PROJECT_A.md) — full specification
 - [`docs/VERIFY.md`](docs/VERIFY.md) — per-phase verification checklist
+- [`docs/PHASE_2.md`](docs/PHASE_2.md) — planned Phase 2 expansion (after Project B ships)
 - [`docs/PROBLEMS_LOG.md`](docs/PROBLEMS_LOG.md) — problems hit per phase and how they were solved
 - [`docs/related-work.md`](docs/related-work.md) — how this compares to prior text-to-SQL work
 - [`deploy/README.md`](deploy/README.md) — self-hosted Ubuntu + nginx bring-up
