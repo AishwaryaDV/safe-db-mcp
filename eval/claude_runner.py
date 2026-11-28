@@ -86,7 +86,12 @@ def build_result_from_blocks(
                     result.final_rows = content.get("rows")
 
     if usage:
-        result.tokens_in = usage.get("input_tokens") or 0
+        # The Agent SDK reports prompt-cache reads and writes separately from fresh input;
+        # count all three, or "input tokens" shows only the few uncached tokens per turn.
+        result.tokens_in = sum(
+            usage.get(k) or 0
+            for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+        )
         result.tokens_out = usage.get("output_tokens") or 0
     if result.final_sql is None:
         result.reason = "no_successful_query"

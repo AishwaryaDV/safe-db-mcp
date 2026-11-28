@@ -117,3 +117,16 @@ def test_cache_key_changes_with_server_experiment_settings(tmp_path, monkeypatch
         return _cache_key("chinook", "q", "sonnet", "prompt", fp)
 
     assert key(base) != key(server_fingerprint(samples_on))
+
+
+@pytest.mark.unit
+def test_tokens_in_counts_prompt_cache_reads_and_writes():
+    usage = {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 1200,
+        "cache_read_input_tokens": 5000,
+        "output_tokens": 300,
+    }
+    result = build_result_from_blocks([], answer="x", usage=usage, model="sonnet", latency_ms=1)
+    assert result.tokens_in == 6208
+    assert result.tokens_out == 300
