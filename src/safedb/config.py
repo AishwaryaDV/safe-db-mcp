@@ -62,9 +62,8 @@ class Settings(BaseSettings):
     hints: Literal["on", "off"] = "on"
     # Analyst prompt wording. final_query won the tune experiments (README "What it got wrong").
     analyst_prompt: Literal["baseline", "answer_shape", "final_query"] = "final_query"
-    tool_descriptions: Literal["v1", "v2"] = (
-        "v2"  # model-facing tool wording (tool_descriptions.py)
-    )
+    # Model-facing tool wording; see tool_descriptions.py for what changed in each version.
+    tool_descriptions: Literal["v1", "v2", "v3"] = "v3"
     allowed_origins: str = ""  # comma-separated CORS origins (empty = deny cross-origin)
     trusted_proxies: str = "127.0.0.1,::1"  # peers whose X-Forwarded-For we trust (nginx host)
     # Public /api/ask caps. Keep the global cap below daily_llm_budget.

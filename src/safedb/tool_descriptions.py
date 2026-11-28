@@ -51,7 +51,17 @@ RUN_QUERY_V2 = (
 )
 V2 = V1 | {"run_query": RUN_QUERY_V2}
 
-DESCRIPTION_SETS = {"v1": V1, "v2": V2}
+# v3: the server now honours the query's own LIMIT (the model wrote LIMIT 500 and got 100), so
+# the description says both ways to get more rows.
+RUN_QUERY_V3 = (
+    "Run one read-only SELECT against a database and get the rows back; anything else is "
+    "rejected. You get up to 100 rows unless the SQL has its own LIMIT or you pass max_rows "
+    "(both capped at 1000), so ask for enough rows when the question needs a complete list. "
+    "Call describe_schema first to get exact table and column names."
+)
+V3 = V1 | {"run_query": RUN_QUERY_V3}
+
+DESCRIPTION_SETS = {"v1": V1, "v2": V2, "v3": V3}
 
 
 def _version(version: str | None) -> str:
