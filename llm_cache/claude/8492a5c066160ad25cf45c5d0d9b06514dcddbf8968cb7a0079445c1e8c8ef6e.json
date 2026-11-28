@@ -1,0 +1,56 @@
+{
+  "final_sql": "SELECT cl.Language FROM countrylanguage cl JOIN country c ON c.Code = cl.CountryCode WHERE c.Continent = 'Asia' GROUP BY cl.Language ORDER BY COUNT(DISTINCT cl.CountryCode) DESC LIMIT 1",
+  "final_columns": [
+    "Language"
+  ],
+  "final_rows": [
+    [
+      "Arabic"
+    ]
+  ],
+  "answer": "**Arabic** is spoken in the most Asian countries: 15 of them. Chinese comes next with 10, followed by English and Russian with 8 each. There is no tie for first place.\n\nAssumptions:\n- \"Used by\" means any language the database lists for a country, whether or not it is official and however few people speak it. Counting only official languages is a different question and could give different numbers.\n- \"Asian nations\" means entries in the `country` table with continent \"Asia\". This may include territories that aren't sovereign states.",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "world_1"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "world_1",
+        "sql": "SELECT cl.Language, COUNT(DISTINCT cl.CountryCode) AS n FROM countrylanguage cl JOIN country c ON c.Code = cl.CountryCode WHERE c.Continent = 'Asia' GROUP BY cl.Language ORDER BY n DESC, cl.Language LIMIT 5"
+      },
+      "ok": true,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "world_1",
+        "sql": "SELECT cl.Language FROM countrylanguage cl JOIN country c ON c.Code = cl.CountryCode WHERE c.Continent = 'Asia' GROUP BY cl.Language ORDER BY COUNT(DISTINCT cl.CountryCode) DESC LIMIT 1"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 4,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 135120,
+  "tokens_out": 666,
+  "latency_ms": 9581,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

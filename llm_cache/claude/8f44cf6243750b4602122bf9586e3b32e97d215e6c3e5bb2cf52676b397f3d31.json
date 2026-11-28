@@ -1,0 +1,48 @@
+{
+  "final_sql": "SELECT COUNT(*) AS flight_count FROM flights WHERE TRIM(SourceAirport) = 'APG' LIMIT 1",
+  "final_columns": [
+    "flight_count"
+  ],
+  "final_rows": [
+    [
+      11
+    ]
+  ],
+  "answer": "**11 flights** depart from APG.\n\nI counted rows in the `flights` table where `SourceAirport` is APG. The stored airport codes have leading spaces (e.g. `' APG'`), so I trimmed them before matching. An exact match on `'APG'` without trimming would likely miss these rows.",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "flight_2",
+        "sample_rows": 3
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "flight_2",
+        "sql": "SELECT COUNT(*) AS flight_count FROM flights WHERE TRIM(SourceAirport) = 'APG' LIMIT 1"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 3,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 105924,
+  "tokens_out": 373,
+  "latency_ms": 7052,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}
