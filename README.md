@@ -20,8 +20,9 @@ only ever sees four read-only tools — `list_databases`, `describe_schema`, `ru
 - **Read-only.** Statements are parsed with `sqlglot`; only `SELECT`/`WITH` (and set
   operations) are allowed. Anything that writes, attaches, pragmas, or chains multiple
   statements is rejected before execution.
-- **Bounded.** A `LIMIT` is injected if missing (default 100, hard cap 1000), queries run under
-  a wall-clock timeout, and oversized cells are truncated.
+- **Bounded.** At most 100 rows come back unless the query's own `LIMIT` or the `max_rows`
+  argument asks for more, and never more than 1000. Queries run under a wall-clock timeout, and
+  oversized cells are truncated.
 - **Observable.** Every query — allowed *or blocked* — is written to an append-only audit log
   with the SQL, status, row count, and timing.
 - **Helpful.** On a malformed query or unknown column the server returns a "did you mean" hint
@@ -281,9 +282,9 @@ never calls a model. To add your own database, add an entry under `databases:` i
 **What the server will not do.** It is SQLite only and has no write path, even behind a flag.
 It never calls a model itself. It allows a single `SELECT`/`WITH` statement per call.
 
-**Query limits** (`config.yaml`): 100 rows by default and 1000 at most, a 3-second timeout,
-4000 characters of SQL, and cells cut at 500 characters. Results that hit the row cap are
-returned with `truncated: true`, which can cost accuracy (failure 4 in What it got wrong).
+**Query limits** (`config.yaml`): 100 rows by default, more if the query's own `LIMIT` or the
+`max_rows` argument asks for it, and 1000 at most; a 3-second timeout; 4000 characters of SQL;
+cells cut at 500 characters. Results that hit a limit come back with `truncated: true`.
 
 **Model costs are yours.** Only the agent, the eval and the dashboard's Try page call a model,
 and they use your own key (`anthropic_api` or `gemini` in `.env`). Every call is logged in the
