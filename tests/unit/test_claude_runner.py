@@ -130,3 +130,19 @@ def test_tokens_in_counts_prompt_cache_reads_and_writes():
     result = build_result_from_blocks([], answer="x", usage=usage, model="sonnet", latency_ms=1)
     assert result.tokens_in == 6208
     assert result.tokens_out == 300
+
+
+@pytest.mark.unit
+def test_trial_number_separates_cache_but_trial_one_keeps_old_keys(tmp_path, monkeypatch):
+    from eval.claude_runner import server_fingerprint
+
+    config = _write_config(tmp_path / "c.yaml", 3)
+    monkeypatch.delenv("HINTS", raising=False)
+    monkeypatch.delenv("EVAL_TRIAL", raising=False)
+    default = server_fingerprint(config)
+
+    monkeypatch.setenv("EVAL_TRIAL", "1")
+    assert server_fingerprint(config) == default  # recorded keys stay valid
+
+    monkeypatch.setenv("EVAL_TRIAL", "2")
+    assert server_fingerprint(config) != default

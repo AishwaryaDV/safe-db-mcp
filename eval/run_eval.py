@@ -71,6 +71,7 @@ async def run(
     limit: int | None = None,
     gate: bool = False,
     experiment: str | None = None,
+    trial: int = 1,
 ) -> str:
     # Imported here so unit tests that import this module don't require mcp / the Agent SDK.
     from eval.claude_runner import answer_question_claude
@@ -78,6 +79,9 @@ async def run(
     from safedb.server import analyst_prompt
 
     exp_name, config_path = _apply_experiment(experiment, config_path)
+    if trial != 1 and Settings().llm_backend != "claude_sdk":
+        raise SystemExit("--trial is only supported on the claude_sdk backend")
+    os.environ["EVAL_TRIAL"] = str(trial)  # read by the Claude cache key
     questions = _load_split(split)
     if limit:
         questions = questions[:limit]
@@ -85,7 +89,8 @@ async def run(
     settings.llm_mode = mode
     backend = settings.llm_backend
 
-    run_id = f"{split}-{exp_name}-{backend}-{mode}-{datetime.now(UTC):%Y%m%dT%H%M%S}"
+    trial_tag = f"-t{trial}" if trial != 1 else ""
+    run_id = f"{split}-{exp_name}{trial_tag}-{backend}-{mode}-{datetime.now(UTC):%Y%m%dT%H%M%S}"
     llm = LLMClient(settings, db_path=load_config(config_path).audit_db, run_id=run_id)
 
     if mode in ("live", "record"):
@@ -152,6 +157,7 @@ async def run(
         "run_id": run_id,
         "split": split,
         "experiment": exp_name,
+        "trial": trial,
         "mode": mode,
         "seed": SLICE_SEED,
         "git_sha": _git_sha(),
@@ -192,9 +198,21 @@ def main(argv: list[str] | None = None) -> int:
         "--gate", action="store_true", help="fail on >3pt accuracy drop vs baseline"
     )
     parser.add_argument("--experiment", help="path to an eval/configs/*.yaml experiment")
+    parser.add_argument(
+        "--trial", type=int, default=1, help="repeat number, to measure run-to-run variance"
+    )
     args = parser.parse_args(argv)
     asyncio.run(
-        run(args.split, args.config, args.mode, args.force, args.limit, args.gate, args.experiment)
+        run(
+            args.split,
+            args.config,
+            args.mode,
+            args.force,
+            args.limit,
+            args.gate,
+            args.experiment,
+            args.trial,
+        )
     )
     return 0
 

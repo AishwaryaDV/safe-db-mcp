@@ -120,6 +120,11 @@ def server_fingerprint(config_path: str) -> str:
         "limits": load_config(config_path).limits.model_dump(),
         "hints": Settings().hints,
     }
+    # Repeat trials (run_eval --trial N) need their own cache entries to measure run-to-run
+    # variance. Trial 1 adds nothing, so existing recorded keys stay valid.
+    trial = int(os.environ.get("EVAL_TRIAL", "1"))
+    if trial != 1:
+        payload["trial"] = trial
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
