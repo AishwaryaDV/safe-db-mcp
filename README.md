@@ -238,7 +238,8 @@ The key is yours and lives only in the gitignored `.env`; nothing is committed. 
 ## Quick start
 
 ```bash
-make setup     # create the virtualenv, install the package, download Chinook
+make setup     # create the virtualenv, install the package, download Chinook (Python 3.11+;
+               # if `python3` is older: make setup PYTHON=python3.11)
 make run       # start the MCP server over stdio
 make api       # start the FastAPI backend on :8000
 make test      # run the test suite
