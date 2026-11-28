@@ -195,6 +195,33 @@ make eval      # replay the committed baseline eval + regression gate
 cd web && npm ci && npm run dev   # dashboard on :3000
 ```
 
+## Use it from Claude Desktop or Cursor
+
+After `make setup`, point the client at the installed `safedb-mcp` entry point. Database paths
+in `config.yaml` (and `audit_db`) are resolved from the directory the server starts in, and
+desktop clients start it somewhere else, so copy `config.yaml` and make every `path` absolute.
+
+**Claude Desktop** — `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "safe-db-mcp": {
+      "command": "/absolute/path/to/safe-db-mcp/.venv/bin/safedb-mcp",
+      "args": ["--config", "/absolute/path/to/config.yaml"]
+    }
+  }
+}
+```
+
+**Cursor** — `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global) takes the same
+`mcpServers` block.
+
+Then ask in plain English, for example *"Which artists have the most albums?"*. The client's own
+model calls `describe_schema`, writes SQL, and runs it through the server; the server itself
+never calls a model. To add your own database, add an entry under `databases:` in the config
+(see [`docs/USAGE.md`](docs/USAGE.md)).
+
 ## Related work
 
 This is not a new idea. Database MCP servers already exist, and this project was built to learn
