@@ -197,9 +197,9 @@ cd web && npm ci && npm run dev   # dashboard on :3000
 
 ## Use it from Claude Desktop or Cursor
 
-After `make setup`, point the client at the installed `safedb-mcp` entry point. Database paths
-in `config.yaml` (and `audit_db`) are resolved from the directory the server starts in, and
-desktop clients start it somewhere else, so copy `config.yaml` and make every `path` absolute.
+After `make setup`, point the client at the installed `safedb-mcp` entry point and your
+`config.yaml`. Relative database paths in the config (and `audit_db`) are resolved against the
+config file's own folder, so it works no matter where the client starts the server.
 
 **Claude Desktop** — `claude_desktop_config.json`:
 
