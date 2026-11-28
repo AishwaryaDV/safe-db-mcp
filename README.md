@@ -222,6 +222,32 @@ model calls `describe_schema`, writes SQL, and runs it through the server; the s
 never calls a model. To add your own database, add an entry under `databases:` in the config
 (see [`docs/USAGE.md`](docs/USAGE.md)).
 
+## Limits, costs and deployment
+
+**What the server will not do.** It is SQLite only and has no write path, even behind a flag.
+It never calls a model itself. It allows a single `SELECT`/`WITH` statement per call.
+
+**Query limits** (`config.yaml`): 100 rows by default and 1000 at most, a 3-second timeout,
+4000 characters of SQL, and cells cut at 500 characters. Results that hit the row cap are
+returned with `truncated: true`, which can cost accuracy (failure 4 above).
+
+**Model costs are yours.** Only the agent, the eval and the dashboard's Try page call a model,
+and they use your own key (`anthropic_api` or `gemini` in `.env`). Every call is logged in the
+`llm_calls` table and counted against `DAILY_LLM_BUDGET` (default 200 requests per day); live
+calls above it are refused. The public Try page adds its own caps: 10 questions per visitor per
+day (by hashed IP), 150 per day in total, and 2000 characters per question. Over a cap it
+returns HTTP 429 with the cached example answers.
+
+**Gemini free tier.** When the eval was built (Oct 2026), the free tier allowed only 20
+`generate_content` requests per day per model, far below the 100 or more an agentic eval run
+needs, so the baseline was recorded on Claude. Check Google's current limits before relying on
+it; the published figures have been inconsistent.
+
+**Deployment.** Self-hosted: FastAPI and the Next.js dashboard run under systemd behind nginx
+(HTTPS, HSTS, buffering off for the event stream). The bring-up steps are in
+[`deploy/README.md`](deploy/README.md). The `claude_sdk` backend (a local `claude login`) is
+for development only; a server uses an API key.
+
 ## Related work
 
 This is not a new idea. Database MCP servers already exist, and this project was built to learn
