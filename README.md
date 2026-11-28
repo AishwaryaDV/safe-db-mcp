@@ -73,33 +73,42 @@ denies a write, so a statement that ever slipped past `sqlglot` would still fail
 
 A safety layer is only worth it if a model can still get the right answer through it. The
 harness measures that on a reproducible slice of the [Spider](https://yale-lily.github.io/spider)
-text-to-SQL benchmark (seed 42; 30 tune / 20 holdout questions across several databases).
+text-to-SQL benchmark (seed 42; a 30-question practice set used for tuning and a 20-question
+held-back set, across several databases).
 
 For each question the agent is given only the MCP tools and the plain-English question. It
 explores the schema, writes SQL, runs it, recovers from errors, and returns an answer. We
-compare the **result set** (not the SQL string) against the gold query's result — order-insensitive
-unless the question implies ordering.
+compare the **result set** (not the SQL string) against the benchmark's answer. Like Spider's
+official evaluation, column order and column names are ignored; row order counts only when the
+benchmark query sorts, and duplicate rows count.
 
 ### Results (Claude Sonnet 5.5, through the MCP server)
 
-| Run | Questions scored | Execution accuracy |
-| --- | --- | --- |
-| **Holdout, final settings** (run once, never tuned on) | 20 | **75.0%** |
-| Tune, final settings (`final_query` prompt), 3 runs | 26 | 64.1% mean (61.5–65.4%) |
-| Tune, original prompt, 3 runs | 26 | 35.9% mean (30.8–42.3%) |
+Two scores are reported. **Strict** counts every question against the benchmark's own answer
+and is the headline. **Audited** also leaves out five questions whose benchmark answer the data
+proves wrong (see [Wrong benchmark answers](#wrong-benchmark-answers)); it is shown beside the
+strict score, never instead of it.
 
-On the holdout run: every first query was valid, no query was blocked, a question took 3.6 tool
-calls and 9.8 s on average, and about 123k input tokens (most of them cached prompt). Accuracy by
-difficulty on holdout: easy 80%, medium 60%, hard 80%, extra 80%.
+| Run | Questions | Strict | Audited |
+| --- | --- | --- | --- |
+| **Practice set, final settings**, 3 runs | 26 | **67.9%** average (65.4–69.2%) | 76.8% |
+| Held-back set, first look (untouched, earlier settings) | 20 | 80.0% | 88.9% |
+| Held-back set, second look (after reading its failures) | 20 | 85.0% | 94.4% |
+| Practice set, original prompt, 3 runs | 26 | 35.9% average (30.8–42.3%) | 40.6% |
 
-**How to read these numbers.** The model is not fully deterministic: the same prompt on the same
-26 questions scored anywhere from 30.8% to 42.3% across three runs, so differences of a few
-questions are noise. The prompt change is real because its range does not overlap the original's.
-The holdout has only 20 questions, so each one is worth 5 points; 75% is consistent with the tune
-result rather than proof it is better. 4 of the 30 tune questions are excluded as *unscorable*
-(their gold query returns nothing on the shipped database, a Spider `flight_2` whitespace
-quirk). The first recorded run of the original prompt scored 42.3%; the repeat runs showed that
-was its best case.
+*Final settings:* the `final_query` analyst prompt, tool descriptions `v3`, sample rows and hints
+on. With them a question takes 3.5 tool calls and about 9 s on average.
+
+**How to read these numbers.**
+- The model is not fully deterministic: the same settings on the same 26 questions moved by up
+  to 3 questions between runs, so every practice result is the average of 3 runs with its range.
+  A change only counts when its range clears the old one.
+- The held-back set is the honest check, but it has only 20 questions (5 points each), and it
+  has now been looked at: its failures were read while diagnosing problems, so its second run is
+  labelled as such. It was not re-run with the final settings, because a third look would mean
+  even less. A fresh held-back set is planned in [`docs/PHASE_2.md`](docs/PHASE_2.md).
+- 4 of the 30 practice questions are *unscorable* (their benchmark answer is empty on the
+  shipped database) and are excluded from both scores.
 
 ### Reproduce it — no API key, no tokens
 
@@ -107,100 +116,116 @@ Every run above is committed along with its LLM cache, so CI (and you) can repla
 no model call and no key:
 
 ```bash
-make eval            # replays the final-settings tune run (65.4%) and fails on a >3pt regression
+make eval              # replays a final-settings practice run and fails on a >3pt regression
+make eval-replay-all   # replays every committed run with its own recorded settings
 python -m eval.compare   # rebuilds the tables below from the committed run.json files
 ```
 
 `live` mode calls the model and `record` writes the cache; `replay` is deterministic. Repeat runs
-use `--trial N`; `--write-baseline` saves a run as the CI reference. See
+use `--trial N`; `--write-baseline` saves a run as the CI reference; `python -m eval.gold_audit`
+re-checks the wrong benchmark answers against the data. See
 [`docs/USAGE.md`](docs/USAGE.md) for running your own experiments.
 
 ## What it got wrong
 
-Five real failures from building and running the eval. Question ids refer to
-[`eval/questions/slice.jsonl`](eval/questions/slice.jsonl); runs are in
+The real failures found while building and running the eval, in plain terms, and what changed.
+Question ids refer to [`eval/questions/slice.jsonl`](eval/questions/slice.jsonl); runs are in
 [`eval/results/`](eval/results/). More in [`docs/PROBLEMS_LOG.md`](docs/PROBLEMS_LOG.md).
 
 1. **The model was graded on its scratch work, not its answer.** The harness scores the last
-   successful `run_query`. The model often ran a final query with extra context (the count next
-   to the year, the top five to check for ties) and then wrote the right answer in prose. For
-   "Which shop has the most employees?" (q027) the answer text said "FC Haka", matching the
-   gold, but the graded query returned five shops with their counts. Most baseline misses
-   looked like this.
-   *Change:* two prompt variants, each recorded as an experiment on the tune split (table
-   below). `answer_shape` ("only the asked-for columns; one row for 'the most'") helped little,
-   because the model still ended on an exploratory query. `final_query` adds "before you reply,
-   run one final query that returns exactly your answer", so the table shown with the reply
-   matches the reply. Over three runs each on the same 26 questions, accuracy went from 35.9%
-   to 64.1% on average, and the one holdout run with the new prompt scored 75%. One gain is
-   luck: q015 is a real tie between two years, and the model's tie-break happens to match the
-   gold.
+   query the model runs. The model often ran a final query with extra context (the count next to
+   the answer, the top five to check for ties) and then wrote the right answer in words. For
+   "Which shop has the most employees?" (q027) it wrote "FC Haka", the correct answer, but its
+   last query returned five shops with their counts.
+   *Change:* a prompt rule, "before you reply, run one final query that returns exactly your
+   answer", so the table shown with the reply matches the reply. Over 3 runs each, the practice
+   score went from 35.9% to 64.1%.
 
-2. **The experiments would have silently reused the baseline's answers.** The Claude path
-   caches a whole question's result, keyed on the question and system prompt only. An
-   experiment that changes only the server (sample rows off, hints off) would have hit the
-   baseline cache and reported identical numbers.
-   *Change:* the cache key now includes a fingerprint of the server settings the model sees
-   (tool descriptions, limits, hints). The committed cache was re-keyed so the baseline still
-   replays exactly, with a unit test that each experiment setting changes the key.
+2. **The server silently cut long answers short.** "List all left-handed players" (q006) has 487
+   answers. The server returns 100 rows unless asked for more, and nothing told the model it
+   could ask. Worse, when the model wrote `LIMIT 500` in its SQL, the server still returned 100.
+   *Change:* the server now honours a query's own `LIMIT` (never above the 1000 cap), and the
+   `run_query` description says how to get more rows. q006 now passes in all 3 runs, and the
+   practice score rose to 67.9%.
 
-3. **The gold answers were wrong for four questions.** The Spider `flight_2` database stores
-   airport codes with trailing spaces, so the gold SQL's exact-match join returns nothing. The
-   model noticed the padding, used `TRIM(...)`, and got real rows, which scored as a miss
-   against an empty gold.
-   *Change:* empty-gold questions are marked unscorable and excluded from accuracy
-   (`excluded_unscorable` in `run.json`), re-scored for free through replay.
+3. **Experiments would have silently reused old answers.** The replay cache did not record every
+   setting that changes what the model sees, so an experiment could have replayed the baseline's
+   answers and reported identical numbers. Later, changing a default broke the replay of two
+   recorded experiments (caught in review).
+   *Change:* the cache key covers every model-visible setting, and every run records its settings
+   so it replays with them; CI replays all committed runs.
 
-4. **The safety layer's row cap cost a correct answer.** q006 ("all left-handed players in
-   order of birth date") has a 487-row gold result. The model wrote the same SQL as the gold,
-   but the server's default 100-row cap truncated it. This is the safety/accuracy trade-off
-   the eval exists to expose.
-   *Change:* kept deliberately. The cap is the point of the server; the result carries
-   `truncated: true`, and the miss is reported instead of raising the cap to win it back.
+4. **Small differences were being read as results.** The "hints off" experiment scored 11 points
+   below the baseline, but no query failed in that run, so no hint was ever shown. The drop was
+   the model answering differently on a rerun.
+   *Change:* key results are now repeated 3 times and reported as an average with a range.
 
-5. **The leak detector flagged the model for being right.** The test that proves `gold_sql`
-   never reaches the model also fired when the model independently wrote SQL identical to the
-   gold.
-   *Change:* the leak check now inspects only content the harness authors (system prompt and
-   question), not the model's own tool calls or the results derived from them.
+5. **The leak detector flagged the model for being right.** The check that proves the benchmark
+   answer never reaches the model also fired when the model independently wrote the same SQL.
+   *Change:* the check now inspects only what the harness writes (system prompt and question).
 
-### Experiments (tune split)
+### Wrong benchmark answers
 
-Generated by `python -m eval.compare`. Each row is one recorded run; the summary groups repeat
-runs of the same experiment.
+Five benchmark answers are wrong because of messy data. `python -m eval.gold_audit` runs the
+benchmark's reading and a correct reading against the real database and prints both:
 
-| experiment | split | trial | model | exec acc | first-try | recovery | blocked | scored |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| answer_shape | tune | 1 | claude-sonnet-5-5 | 0.4615 | 1.0 | 0.0 | 0.0 | 26 |
-| baseline | tune | 1 | claude-sonnet-5-5 | 0.4231 | 0.9231 | 0.5 | 0.0 | 26 |
-| baseline | tune | 2 | claude-sonnet-5-5 | 0.3077 | 1.0 | 0.0 | 0.0 | 26 |
-| baseline | tune | 3 | claude-sonnet-5-5 | 0.3462 | 1.0 | 0.0 | 0.0 | 26 |
-| default | holdout | 1 | claude-sonnet-5-5 | 0.75 | 1.0 | 0.0 | 0.0 | 20 |
-| final_query | tune | 1 | claude-sonnet-5-5 | 0.6538 | 1.0 | 0.0 | 0.0 | 26 |
-| final_query | tune | 2 | claude-sonnet-5-5 | 0.6154 | 1.0 | 0.0 | 0.0 | 26 |
-| final_query | tune | 3 | claude-sonnet-5-5 | 0.6538 | 1.0 | 0.0 | 0.0 | 26 |
-| no_hints | tune | 1 | claude-sonnet-5-5 | 0.3077 | 1.0 | 0.0 | 0.0 | 26 |
-| no_samples | tune | 1 | claude-sonnet-5-5 | 0.2692 | 1.0 | 0.0 | 0.0 | 26 |
+| question | problem | benchmark's answer | correct answer |
+| --- | --- | --- | --- |
+| q001 | dates are stored as text, so the average keeps only the year | 1989.93 | 1990-06-11 |
+| q014 | airport codes have a hidden leading space, so exact matching finds nothing | 0 flights | 21 flights |
+| q034 | same hidden space | 0 flights | 11 flights |
+| q026 | horsepower is stored as text, so `'100'` sorts before `'46'` | 100 | 46 |
+| q031 | horsepower text includes `'null'`, which sorts as the largest | `null` | 230 |
 
-| experiment | split | trials | mean acc | min | max |
-| --- | --- | --- | --- | --- | --- |
-| answer_shape | tune | 1 | 0.4615 | 0.4615 | 0.4615 |
-| baseline | tune | 3 | 0.359 | 0.3077 | 0.4231 |
-| default | holdout | 1 | 0.75 | 0.75 | 0.75 |
-| final_query | tune | 3 | 0.641 | 0.6154 | 0.6538 |
-| no_hints | tune | 1 | 0.3077 | 0.3077 | 0.3077 |
-| no_samples | tune | 1 | 0.2692 | 0.2692 | 0.2692 |
+The model read the data correctly in these cases and was marked wrong. They stay in the strict
+score and are left out only of the audited score. Four more practice questions have the empty
+benchmark answer described above and are unscorable. Remaining strict misses are mostly ties
+the benchmark breaks arbitrarily (q012, q015, q028, q048) and a few genuine misreadings (q018,
+q019, q024).
 
-`baseline` is the original prompt; `default` is the final settings (`final_query` prompt, sample
-rows and hints on).
+### Experiments
+
+Generated by `python -m eval.compare` from the committed runs. `[v1]`–`[v3]` is the
+tool-description version; `baseline` is the original prompt and `default` the settings of the
+time. The first table lists every run; the second groups repeat runs.
+
+| experiment | split | trial | model | exec acc | audited | first-try | recovery | blocked | scored |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| answer_shape [v1] | tune | 1 | claude-sonnet-5-5 | 0.4615 | 0.5217 | 1.0 | 0.0 | 0.0 | 26 |
+| baseline [v1] | tune | 1 | claude-sonnet-5-5 | 0.4231 | 0.4783 | 0.9231 | 0.5 | 0.0 | 26 |
+| baseline [v1] | tune | 2 | claude-sonnet-5-5 | 0.3077 | 0.3478 | 1.0 | 0.0 | 0.0 | 26 |
+| baseline [v1] | tune | 3 | claude-sonnet-5-5 | 0.3462 | 0.3913 | 1.0 | 0.0 | 0.0 | 26 |
+| default [v1] | holdout | 1 | claude-sonnet-5-5 | 0.8 | 0.8889 | 1.0 | 0.0 | 0.0 | 20 |
+| default [v2] | holdout | 1 | claude-sonnet-5-5 | 0.85 | 0.9444 | 1.0 | 0.0 | 0.0 | 20 |
+| default [v2] | tune | 1 | claude-sonnet-5-5 | 0.6154 | 0.6957 | 1.0 | 0.0 | 0.0 | 26 |
+| default [v2] | tune | 2 | claude-sonnet-5-5 | 0.6538 | 0.7391 | 1.0 | 0.0 | 0.0 | 26 |
+| default [v2] | tune | 3 | claude-sonnet-5-5 | 0.6154 | 0.6957 | 1.0 | 0.0 | 0.0 | 26 |
+| default [v3] | tune | 1 | claude-sonnet-5-5 | 0.6923 | 0.7826 | 1.0 | 0.0 | 0.0 | 26 |
+| default [v3] | tune | 2 | claude-sonnet-5-5 | 0.6538 | 0.7391 | 1.0 | 0.0 | 0.0 | 26 |
+| default [v3] | tune | 3 | claude-sonnet-5-5 | 0.6923 | 0.7826 | 1.0 | 0.0 | 0.0 | 26 |
+| final_query [v1] | tune | 1 | claude-sonnet-5-5 | 0.6538 | 0.7391 | 1.0 | 0.0 | 0.0 | 26 |
+| final_query [v1] | tune | 2 | claude-sonnet-5-5 | 0.6154 | 0.6957 | 1.0 | 0.0 | 0.0 | 26 |
+| final_query [v1] | tune | 3 | claude-sonnet-5-5 | 0.6538 | 0.7391 | 1.0 | 0.0 | 0.0 | 26 |
+| no_hints [v1] | tune | 1 | claude-sonnet-5-5 | 0.3077 | 0.3478 | 1.0 | 0.0 | 0.0 | 26 |
+| no_samples [v1] | tune | 1 | claude-sonnet-5-5 | 0.2692 | 0.3043 | 1.0 | 0.0 | 0.0 | 26 |
+
+| experiment | split | trials | mean acc | min | max | mean audited |
+| --- | --- | --- | --- | --- | --- | --- |
+| answer_shape [v1] | tune | 1 | 0.4615 | 0.4615 | 0.4615 | 0.5217 |
+| baseline [v1] | tune | 3 | 0.359 | 0.3077 | 0.4231 | 0.4058 |
+| default [v1] | holdout | 1 | 0.8 | 0.8 | 0.8 | 0.8889 |
+| default [v2] | holdout | 1 | 0.85 | 0.85 | 0.85 | 0.9444 |
+| default [v2] | tune | 3 | 0.6282 | 0.6154 | 0.6538 | 0.7102 |
+| default [v3] | tune | 3 | 0.6795 | 0.6538 | 0.6923 | 0.7681 |
+| final_query [v1] | tune | 3 | 0.641 | 0.6154 | 0.6538 | 0.7246 |
+| no_hints [v1] | tune | 1 | 0.3077 | 0.3077 | 0.3077 | 0.3478 |
+| no_samples [v1] | tune | 1 | 0.2692 | 0.2692 | 0.2692 | 0.3043 |
 
 - **Sample rows off (`no_samples`)** scored below every run of the original prompt, which
-  suggests the sample rows help the model. It is a single run, so treat it as a hint, not a
-  result.
+  suggests the sample rows help. It is a single run, so treat it as a hint, not a result.
 - **Hints off (`no_hints`)** made no measurable difference, and could not have: no query failed
-  in that run, so no hint would have been shown. Its score is inside the original prompt's
-  normal range. Testing hints properly needs questions that make the model hit errors.
-- Both server experiments ran with the original prompt, as the brief specifies.
+  in that run, so no hint was shown. Testing hints needs questions that make the model hit errors.
+- Both server experiments used the original prompt, as the brief specifies.
 
 ## Dashboard
 
