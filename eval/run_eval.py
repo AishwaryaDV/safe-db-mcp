@@ -133,6 +133,9 @@ async def run(
                 "scorable": bool(q["gold_result"]),  # empty gold = unscorable (data quirk)
                 "steps": [asdict(s) for s in result.steps],
                 "final_sql": result.final_sql,
+                # the graded result itself, so a run can be re-scored later without a model
+                "final_columns": result.final_columns,
+                "final_rows": result.final_rows,
                 "match": match,
                 "first_try_valid": result.first_try_valid,
                 "recovered": result.recovered and match,
