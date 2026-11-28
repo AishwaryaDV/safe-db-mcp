@@ -1,3 +1,4 @@
+PYTHON ?= python3
 VENV := .venv
 PY := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
@@ -6,7 +7,8 @@ RUFF := $(VENV)/bin/ruff
 .PHONY: setup test eval run lint clean
 
 setup: ## Create the virtualenv, install the package, download Chinook
-	python3 -m venv $(VENV)
+	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Python 3.11+ is required; run: make setup PYTHON=python3.11")'
+	$(PYTHON) -m venv $(VENV)
 	$(PIP) install --upgrade pip
 	$(PIP) install -e ".[dev]"
 	$(PY) scripts/download_data.py --dataset chinook
