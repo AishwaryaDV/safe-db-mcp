@@ -100,8 +100,26 @@ def build_result_from_blocks(
 CACHE_DIR = Path("llm_cache") / "claude"
 
 
-def _cache_key(db: str, question: str, model: str, system_prompt: str) -> str:
-    payload = f"{model}\x00{db}\x00{question}\x00{system_prompt}"
+def server_fingerprint(config_path: str) -> str:
+    """Hash of every server-side setting that changes what the model sees.
+
+    The Agent SDK runs the whole tool loop itself, so the cache cannot key on the tool results
+    the way the per-turn client does. Without this, an experiment that only changes the server
+    (sample rows, hints, tool wording) would replay the baseline's cached answers.
+    """
+    from safedb.config import Settings, load_config
+    from safedb.tool_descriptions import descriptions_hash
+
+    payload = {
+        "tool_descriptions": descriptions_hash(),
+        "limits": load_config(config_path).limits.model_dump(),
+        "hints": Settings().hints,
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def _cache_key(db: str, question: str, model: str, system_prompt: str, fingerprint: str) -> str:
+    payload = f"{model}\x00{db}\x00{question}\x00{system_prompt}\x00{fingerprint}"
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -191,7 +209,7 @@ async def answer_question_claude(
     path if the Claude SDK errors, so the live site answers instead of erroring.
     """
     system_prompt = ANALYST_PROMPT.format(database=db)
-    key = _cache_key(db, question, model, system_prompt)
+    key = _cache_key(db, question, model, system_prompt, server_fingerprint(config_path))
 
     if mode == "replay":
         cached = _read_cache(key)
