@@ -92,9 +92,9 @@ unless the question implies ordering.
 4 of the 30 questions are excluded as *unscorable* (their gold query returns an empty result on
 the shipped database — a known Spider `flight_2` whitespace quirk — so there is nothing to match
 against). Accuracy is computed over the 26 scorable questions. Accuracy by difficulty:
-easy 62.5%, medium 50%, hard 0%, extra 28.6%. Many of the remaining misses are the model
-answering *more* than was asked rather than answering wrongly; see
-[What it got wrong](#what-it-got-wrong).
+easy 62.5%, medium 50%, hard 0%, extra 28.6%. Most misses were the model's graded query
+returning more than its answer; a prompt fix raised tune accuracy to 65.4% (see
+[What it got wrong](#what-it-got-wrong)).
 
 ### Reproduce it — no API key, no tokens
 
@@ -111,42 +111,65 @@ See [`docs/USAGE.md`](docs/USAGE.md) for running your own experiments and the ho
 ## What it got wrong
 
 Five real failures from building and running the eval. Question ids refer to
-[`eval/questions/slice.jsonl`](eval/questions/slice.jsonl) and the committed run in
-[`eval/results/baseline-tune/`](eval/results/baseline-tune/). More in
-[`docs/PROBLEMS_LOG.md`](docs/PROBLEMS_LOG.md).
+[`eval/questions/slice.jsonl`](eval/questions/slice.jsonl); runs are in
+[`eval/results/`](eval/results/). More in [`docs/PROBLEMS_LOG.md`](docs/PROBLEMS_LOG.md).
 
-1. **The gold answers were wrong for four questions.** The Spider `flight_2` database stores
+1. **The model was graded on its scratch work, not its answer.** The harness scores the last
+   successful `run_query`. The model often ran a final query with extra context (the count next
+   to the year, the top five to check for ties) and then wrote the right answer in prose. For
+   "Which shop has the most employees?" (q027) the answer text said "FC Haka", matching the
+   gold, but the graded query returned five shops with their counts. Most baseline misses
+   looked like this.
+   *Change:* two prompt variants, each recorded as an experiment on the tune split (table
+   below). `answer_shape` ("only the asked-for columns; one row for 'the most'") helped little,
+   because the model still ended on an exploratory query. `final_query` adds "before you reply,
+   run one final query that returns exactly your answer", so the table shown with the reply
+   matches the reply. Accuracy went from 42.3% to 65.4% on the same 26 questions. This was
+   tuned on the tune split, so it only counts once confirmed on holdout. One gain is luck:
+   q015 is a real tie between two years, and the model's tie-break happens to match the gold.
+
+2. **The experiments would have silently reused the baseline's answers.** The Claude path
+   caches a whole question's result, keyed on the question and system prompt only. An
+   experiment that changes only the server (sample rows off, hints off) would have hit the
+   baseline cache and reported identical numbers.
+   *Change:* the cache key now includes a fingerprint of the server settings the model sees
+   (tool descriptions, limits, hints). The committed cache was re-keyed so the baseline still
+   replays exactly, with a unit test that each experiment setting changes the key.
+
+3. **The gold answers were wrong for four questions.** The Spider `flight_2` database stores
    airport codes with trailing spaces, so the gold SQL's exact-match join returns nothing. The
    model noticed the padding, used `TRIM(...)`, and got real rows, which scored as a miss
    against an empty gold.
    *Change:* empty-gold questions are marked unscorable and excluded from accuracy
    (`excluded_unscorable` in `run.json`), re-scored for free through replay.
 
-2. **The model shows its work, and the strict scorer counts that as wrong.** Asked "What is
-   the year that had the most concerts?" (q015), it returned the year *and* the count. Result
-   sets are compared as tuples, so an extra column is a mismatch even when the answer is right.
-   The same pattern appears in q019, q025, q027 and q029.
-   *Change:* not yet fixed. The scorer stays strict on purpose; the planned fix is in the
-   `analyst` prompt and tool descriptions ("return only the columns the question asks for"),
-   measured as its own experiment.
-
-3. **It hedges on "the most" with `LIMIT 5`.** For "the stadium with the most concerts"
-   (q016, q020) and "the shop with the most employees" (q027), the model returned the top five
-   to be safe about ties, where the question asks for one.
-   *Change:* not yet fixed; same prompt experiment as above.
-
 4. **The safety layer's row cap cost a correct answer.** q006 ("all left-handed players in
    order of birth date") has a 487-row gold result. The model wrote the same SQL as the gold,
    but the server's default 100-row cap truncated it. This is the safety/accuracy trade-off
    the eval exists to expose.
    *Change:* kept deliberately. The cap is the point of the server; the result carries
-   `truncated: true`, and the README reports the miss instead of raising the cap to win it back.
+   `truncated: true`, and the miss is reported instead of raising the cap to win it back.
 
 5. **The leak detector flagged the model for being right.** The test that proves `gold_sql`
    never reaches the model also fired when the model independently wrote SQL identical to the
    gold.
    *Change:* the leak check now inspects only content the harness authors (system prompt and
    question), not the model's own tool calls or the results derived from them.
+
+### Prompt experiments (tune split)
+
+```bash
+python -m eval.compare     # prints this table from the committed run.json files
+```
+
+| experiment | split | model | exec acc | first-try | recovery | blocked | scored |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| answer_shape | tune | claude-sonnet-5-5 | 0.4615 | 1.0 | 0.0 | 0.0 | 26 |
+| baseline | tune | claude-sonnet-5-5 | 0.4231 | 0.9231 | 0.5 | 0.0 | 26 |
+| final_query | tune | claude-sonnet-5-5 | 0.6538 | 1.0 | 0.0 | 0.0 | 26 |
+
+The sample-rows and hints experiments from the brief, and the single holdout run, are still to
+be recorded.
 
 ## Dashboard
 
@@ -229,7 +252,7 @@ It never calls a model itself. It allows a single `SELECT`/`WITH` statement per 
 
 **Query limits** (`config.yaml`): 100 rows by default and 1000 at most, a 3-second timeout,
 4000 characters of SQL, and cells cut at 500 characters. Results that hit the row cap are
-returned with `truncated: true`, which can cost accuracy (failure 4 above).
+returned with `truncated: true`, which can cost accuracy (failure 4 in What it got wrong).
 
 **Model costs are yours.** Only the agent, the eval and the dashboard's Try page call a model,
 and they use your own key (`anthropic_api` or `gemini` in `.env`). Every call is logged in the
