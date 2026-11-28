@@ -82,9 +82,14 @@ ANSWER_SHAPE_RULES = (
     "- When the question asks for the single highest, lowest, most or least item, return one row"
     " (LIMIT 1) and mention any ties in your answer instead of returning extra rows."
 )
+FINAL_QUERY_RULE = (
+    "\n- Before you reply, run one final query that returns exactly your answer (only the"
+    " asked-for columns and rows), so the result shown with your reply matches what you say."
+)
 ANALYST_PROMPTS = {
     "baseline": ANALYST_PROMPT,
     "answer_shape": ANALYST_PROMPT + ANSWER_SHAPE_RULES,
+    "final_query": ANALYST_PROMPT + ANSWER_SHAPE_RULES + FINAL_QUERY_RULE,
 }
 
 

@@ -19,3 +19,11 @@ def test_env_selects_answer_shape_variant(monkeypatch):
     assert text.startswith(ANALYST_PROMPT.format(database="chinook"))
     assert "only the columns the question asks for" in text
     assert "LIMIT 1" in text
+
+
+@pytest.mark.unit
+def test_final_query_variant_extends_answer_shape(monkeypatch):
+    monkeypatch.setenv("ANALYST_PROMPT", "final_query")
+    text = analyst_prompt("chinook")
+    assert text.startswith(analyst_prompt("chinook", variant="answer_shape"))
+    assert "final query that returns exactly your answer" in text
