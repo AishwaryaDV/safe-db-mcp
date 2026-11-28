@@ -25,12 +25,14 @@ test: ## Run the test suite (everything except live_llm)
 eval: ## Replay the committed baseline and run the regression gate (no model, no key)
 	$(PY) -m eval.run_eval --split tune --mode replay --gate
 
-eval-replay-all: ## Replay every committed experiment and the holdout run (no model, no key)
-	@set -e; for cfg in eval/configs/*.yaml; do \
-		echo "== $$cfg"; \
-		LLM_BACKEND=claude_sdk $(PY) -m eval.run_eval --split tune --mode replay --experiment $$cfg; \
+eval-replay-all: ## Replay every committed run with its own recorded settings (no model, no key)
+	@set -e; for dir in eval/results/*/; do \
+		run=$$(basename $$dir); \
+		case $$run in \
+			ambiguity-*) LLM_BACKEND=claude_sdk $(PY) -m eval.run_ambiguity --replay-run $$run ;; \
+			*) LLM_BACKEND=claude_sdk $(PY) -m eval.run_eval --replay-run $$run ;; \
+		esac; \
 	done
-	LLM_BACKEND=claude_sdk $(PY) -m eval.run_eval --split holdout --mode replay
 
 lint: ## Ruff lint and format check
 	$(RUFF) check .

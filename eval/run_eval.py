@@ -53,6 +53,23 @@ def _load_split(split: str) -> list[dict[str, Any]]:
     return [q for q in questions if q["split"] == split]
 
 
+# Settings that change what the model sees, and the env var that sets each one. Every run records
+# their values so it can be replayed later even after a default changes.
+RECORDED_SETTINGS = {"analyst_prompt": "ANALYST_PROMPT", "hints": "HINTS"}
+
+
+def _settings_snapshot(config_path: str, trial: int) -> dict[str, Any]:
+    current = Settings()
+    snapshot: dict[str, Any] = {k: getattr(current, k) for k in RECORDED_SETTINGS}
+    return snapshot | {"server_config": config_path, "trial": trial}
+
+
+def apply_recorded_settings(recorded: dict[str, Any]) -> None:
+    """Set the env so Settings() (and the MCP server subprocess) match a recorded run."""
+    for field, env in RECORDED_SETTINGS.items():
+        os.environ[env] = str(recorded[field])
+
+
 def _apply_experiment(experiment: str | None, config_path: str) -> tuple[str, str]:
     """Load an experiment config, apply its env overrides, return (name, server_config)."""
     if not experiment:
@@ -73,13 +90,16 @@ async def run(
     experiment: str | None = None,
     trial: int = 1,
     write_baseline: bool = False,
-) -> str:
+    name: str | None = None,
+    save: bool = True,
+) -> dict[str, Any]:
     # Imported here so unit tests that import this module don't require mcp / the Agent SDK.
     from eval.claude_runner import answer_question_claude
     from safedb.agent import answer_question
     from safedb.server import analyst_prompt
 
     exp_name, config_path = _apply_experiment(experiment, config_path)
+    exp_name = name or exp_name
     if trial != 1 and Settings().llm_backend != "claude_sdk":
         raise SystemExit("--trial is only supported on the claude_sdk backend")
     os.environ["EVAL_TRIAL"] = str(trial)  # read by the Claude cache key
@@ -153,10 +173,6 @@ async def run(
 
     metrics = compute_metrics(records)
     out_dir = RESULTS_DIR / run_id
-    out_dir.mkdir(parents=True, exist_ok=True)
-    with (out_dir / "questions.jsonl").open("w") as f:
-        for record in records:
-            f.write(json.dumps(record) + "\n")
     run_meta = {
         "run_id": run_id,
         "split": split,
@@ -166,14 +182,19 @@ async def run(
         "seed": SLICE_SEED,
         "git_sha": _git_sha(),
         "tool_descriptions_hash": descriptions_hash(),
+        "settings": _settings_snapshot(config_path, trial),
         "backend": records[0]["backend"] if records else settings.llm_backend,
         "model": records[0]["model"] if records else "",
         "date": datetime.now(UTC).isoformat(),
         "metrics": metrics,
     }
-    (out_dir / "run.json").write_text(json.dumps(run_meta, indent=2))
-
-    print(f"\n{run_id}  ->  {out_dir}")
+    if save:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        with (out_dir / "questions.jsonl").open("w") as f:
+            for record in records:
+                f.write(json.dumps(record) + "\n")
+        (out_dir / "run.json").write_text(json.dumps(run_meta, indent=2))
+        print(f"\n{run_id}  ->  {out_dir}")
     print(json.dumps(metrics, indent=2))
 
     if write_baseline:
@@ -203,7 +224,28 @@ async def run(
                 f"{REGRESSION_TOLERANCE} below baseline {baseline['execution_accuracy']}"
             )
         print("gate: OK")
-    return run_id
+    return run_meta
+
+
+async def replay_recorded(run_id: str) -> None:
+    """Replay a committed run with the settings it recorded; fail unless accuracy is identical."""
+    meta = json.loads((RESULTS_DIR / run_id / "run.json").read_text())
+    recorded = meta["settings"]
+    apply_recorded_settings(recorded)
+    replayed = await run(
+        meta["split"],
+        recorded["server_config"],
+        "replay",
+        force=False,
+        trial=recorded["trial"],
+        name=meta.get("experiment"),
+        save=False,
+    )
+    want = meta["metrics"]["execution_accuracy"]
+    got = replayed["metrics"]["execution_accuracy"]
+    print(f"replay {run_id}: recorded {want}, replayed {got}")
+    if got != want:
+        raise SystemExit(f"{run_id}: replayed accuracy {got} differs from recorded {want}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -221,11 +263,17 @@ def main(argv: list[str] | None = None) -> int:
         "--trial", type=int, default=1, help="repeat number, to measure run-to-run variance"
     )
     parser.add_argument(
+        "--replay-run", help="replay a committed run (eval/results/<id>) with its own settings"
+    )
+    parser.add_argument(
         "--write-baseline",
         action="store_true",
         help="save this run's metrics as eval/baseline.json (the CI gate's reference)",
     )
     args = parser.parse_args(argv)
+    if args.replay_run:
+        asyncio.run(replay_recorded(args.replay_run))
+        return 0
     asyncio.run(
         run(
             args.split,
