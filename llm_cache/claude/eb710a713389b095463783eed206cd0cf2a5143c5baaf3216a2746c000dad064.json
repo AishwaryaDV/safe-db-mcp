@@ -1,0 +1,55 @@
+{
+  "final_sql": "SELECT s.Name FROM shop s WHERE NOT EXISTS (SELECT 1 FROM hiring h WHERE h.Shop_ID = s.Shop_ID) LIMIT 100",
+  "final_columns": [
+    "Name"
+  ],
+  "final_rows": [
+    [
+      "FC Honka"
+    ],
+    [
+      "KuPS"
+    ],
+    [
+      "IFK Mariehamn"
+    ]
+  ],
+  "answer": "Three shops have not hired anyone:\n\n- FC Honka\n- KuPS\n- IFK Mariehamn\n\nI took \"do not hire any employee\" to mean shops with no records in the `hiring` table.",
+  "steps": [
+    {
+      "tool": "ToolSearch",
+      "args": {
+        "query": "select:mcp__safedb__describe_schema,mcp__safedb__run_query"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "employee_hire_evaluation"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "employee_hire_evaluation",
+        "sql": "SELECT s.Name FROM shop s WHERE NOT EXISTS (SELECT 1 FROM hiring h WHERE h.Shop_ID = s.Shop_ID) LIMIT 100"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 3,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 107124,
+  "tokens_out": 380,
+  "latency_ms": 7076,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

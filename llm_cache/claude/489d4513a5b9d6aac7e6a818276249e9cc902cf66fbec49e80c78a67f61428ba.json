@@ -1,0 +1,47 @@
+{
+  "final_sql": "SELECT COUNT(DISTINCT Language) AS distinct_languages FROM countrylanguage LIMIT 1",
+  "final_columns": [
+    "distinct_languages"
+  ],
+  "final_rows": [
+    [
+      457
+    ]
+  ],
+  "answer": "The database lists **457 distinct languages**.\n\nI got this by counting the unique values of `Language` in the `countrylanguage` table, so a language spoken in several countries counts only once:\n\n```sql\nSELECT COUNT(DISTINCT Language) AS distinct_languages FROM countrylanguage LIMIT 1\n```\n\n**Assumptions:**\n- \"Used around the world\" means any language recorded for any country, whether or not it's official and whatever share of people speak it.\n- Each distinct spelling counts as one language. I didn't check for variant names or merge related dialects.\n- The figure reflects only what `world_1` contains, not every language spoken in the world today.",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "world_1"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "world_1",
+        "sql": "SELECT COUNT(DISTINCT Language) AS distinct_languages FROM countrylanguage LIMIT 1"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 3,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 106315,
+  "tokens_out": 431,
+  "latency_ms": 7274,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}
