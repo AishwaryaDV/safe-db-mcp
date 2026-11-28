@@ -24,7 +24,7 @@ function summarise(runs: RunMeta[]): ExperimentRow[] {
   for (const r of runs) {
     const acc = r.metrics?.execution_accuracy;
     if (acc == null || !r.split) continue;
-    const experiment = r.experiment ?? "baseline";
+    const experiment = `${r.experiment ?? "baseline"} [${r.tool_descriptions ?? "v1"}]`;
     const key = `${experiment}|${r.split}`;
     const g = groups.get(key) ?? { experiment, split: r.split, accs: [] };
     g.accs.push(acc);
@@ -123,6 +123,7 @@ export default function EvalPage() {
             {runs.map((r) => (
               <option key={r.run_id} value={r.run_id}>
                 {r.run_id} {r.experiment ? `· ${r.experiment}` : ""}
+                {` [${r.tool_descriptions}]`}
                 {r.trial > 1 ? ` · trial ${r.trial}` : ""} ({r.split})
               </option>
             ))}
