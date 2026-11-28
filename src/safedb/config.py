@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     hints: Literal["on", "off"] = "on"
     allowed_origins: str = ""  # comma-separated CORS origins (empty = deny cross-origin)
     trusted_proxies: str = "127.0.0.1,::1"  # peers whose X-Forwarded-For we trust (nginx host)
+    # Public /api/ask caps. Keep the global cap below daily_llm_budget.
+    visitor_daily_cap: int = Field(default=10, ge=0)  # questions per visitor (hashed IP) per day
+    global_daily_cap: int = Field(default=150, ge=0)  # questions per day across all visitors
+    max_question_chars: int = Field(default=2000, ge=1)  # longer questions are rejected
 
 
 def _resolve(value: str, base: Path) -> str:
