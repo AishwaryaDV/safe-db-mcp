@@ -2,9 +2,12 @@
 
 The result-comparison rule (also documented in the README): convert each row to a tuple, round
 floats to 4 decimals, treat NULL as None, compare the two result sets as multisets of tuples,
-ignore column names, and compare order only when ``order_matters`` is true.
+ignore column names and column order (the same number of columns is required), and compare row
+order only when ``order_matters`` is true. Allowing columns in any order follows the official
+Spider test-suite evaluation (``result_eq`` in taoyds/test-suite-sql-eval).
 
-    python -m eval.score --run <run_id>
+    python -m eval.score --run <run_id>            # print metrics for a saved run
+    python -m eval.score --run <run_id> --write    # re-score it in place from its stored rows
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections import Counter, defaultdict
+from itertools import product
 from pathlib import Path
 from typing import Any
 
@@ -27,15 +31,34 @@ def _as_tuples(rows: list[list[Any]] | None) -> list[tuple[Any, ...]]:
     return [tuple(_normalize_cell(v) for v in row) for row in (rows or [])]
 
 
+def _rows_equal(a: list[tuple[Any, ...]], g: list[tuple[Any, ...]], order_matters: bool) -> bool:
+    return a == g if order_matters else Counter(a) == Counter(g)
+
+
+def _column_orders(a: list[tuple[Any, ...]], g: list[tuple[Any, ...]]) -> list[tuple[int, ...]]:
+    """Orderings of ``a``'s columns worth trying against ``g``: each gold column may only take a
+    predicted column holding the same multiset of values, and each column is used once."""
+    width = len(g[0])
+    a_cols = [Counter(row[i] for row in a) for i in range(width)]
+    g_cols = [Counter(row[j] for row in g) for j in range(width)]
+    candidates = [[i for i in range(width) if a_cols[i] == g_cols[j]] for j in range(width)]
+    return [p for p in product(*candidates) if len(set(p)) == width]
+
+
 def result_matches(
     actual: list[list[Any]] | None, gold: list[list[Any]] | None, order_matters: bool
 ) -> bool:
     """Compare the model's result to the gold result under the documented rule."""
     a = _as_tuples(actual)
     g = _as_tuples(gold)
-    if order_matters:
-        return a == g
-    return Counter(a) == Counter(g)
+    if _rows_equal(a, g, order_matters):
+        return True
+    if not a or not g or len(a) != len(g) or len(a[0]) != len(g[0]):
+        return False
+    return any(
+        _rows_equal([tuple(row[i] for i in order) for row in a], g, order_matters)
+        for order in _column_orders(a, g)
+    )
 
 
 def find_leak(messages: Any, gold_sql: str, gold_result: list[list[Any]]) -> str | None:
@@ -120,12 +143,41 @@ def load_records(run_id: str) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
+SLICE_PATH = REPO_ROOT / "eval" / "questions" / "slice.jsonl"
+
+
+def rescore(records: list[dict[str, Any]], gold: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Recompute ``match`` and ``recovered`` from each record's stored ``final_rows``."""
+    out = []
+    for r in records:
+        if "final_rows" not in r:
+            raise SystemExit(f"{r['id']}: no stored final_rows; this run cannot be re-scored")
+        q = gold[r["id"]]
+        match = result_matches(r["final_rows"], q["gold_result"], q["order_matters"])
+        out.append(r | {"match": match, "recovered": (not r["first_try_valid"]) and match})
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", required=True)
+    parser.add_argument(
+        "--write", action="store_true", help="re-score from stored rows and update the run"
+    )
     args = parser.parse_args(argv)
-    metrics = compute_metrics(load_records(args.run))
-    print(json.dumps(metrics, indent=2))
+    records = load_records(args.run)
+    if args.write:
+        gold = {
+            q["id"]: q
+            for q in (json.loads(x) for x in SLICE_PATH.read_text().splitlines() if x.strip())
+        }
+        records = rescore(records, gold)
+        run_dir = RESULTS_DIR / args.run
+        (run_dir / "questions.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+        meta = json.loads((run_dir / "run.json").read_text())
+        meta["metrics"] = compute_metrics(records)
+        (run_dir / "run.json").write_text(json.dumps(meta, indent=2))
+    print(json.dumps(compute_metrics(records), indent=2))
     return 0
 
 
