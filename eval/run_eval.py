@@ -56,7 +56,7 @@ def _load_split(split: str) -> list[dict[str, Any]]:
 def _apply_experiment(experiment: str | None, config_path: str) -> tuple[str, str]:
     """Load an experiment config, apply its env overrides, return (name, server_config)."""
     if not experiment:
-        return "baseline", config_path
+        return "default", config_path
     exp = yaml.safe_load(Path(experiment).read_text())
     for key, value in (exp.get("env") or {}).items():
         os.environ[key] = str(value)  # the MCP server subprocess inherits this
@@ -72,6 +72,7 @@ async def run(
     gate: bool = False,
     experiment: str | None = None,
     trial: int = 1,
+    write_baseline: bool = False,
 ) -> str:
     # Imported here so unit tests that import this module don't require mcp / the Agent SDK.
     from eval.claude_runner import answer_question_claude
@@ -172,6 +173,21 @@ async def run(
     print(f"\n{run_id}  ->  {out_dir}")
     print(json.dumps(metrics, indent=2))
 
+    if write_baseline:
+        baseline_meta = {
+            "split": split,
+            "experiment": exp_name,
+            "analyst_prompt": Settings().analyst_prompt,
+            "model": run_meta["model"],
+            "backend": run_meta["backend"],
+            "source_run": run_id,
+            "mode": mode,  # a replay run reproduces the recorded cache exactly
+            "execution_accuracy": metrics["execution_accuracy"],
+            "metrics": metrics,
+        }
+        BASELINE_PATH.write_text(json.dumps(baseline_meta, indent=2) + "\n")
+        print(f"wrote {BASELINE_PATH.relative_to(REPO_ROOT)}")
+
     if gate:
         baseline = json.loads(BASELINE_PATH.read_text())
         current = metrics["execution_accuracy"]
@@ -201,6 +217,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--trial", type=int, default=1, help="repeat number, to measure run-to-run variance"
     )
+    parser.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="save this run's metrics as eval/baseline.json (the CI gate's reference)",
+    )
     args = parser.parse_args(argv)
     asyncio.run(
         run(
@@ -212,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
             args.gate,
             args.experiment,
             args.trial,
+            args.write_baseline,
         )
     )
     return 0
