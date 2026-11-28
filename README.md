@@ -195,6 +195,38 @@ make eval      # replay the committed baseline eval + regression gate
 cd web && npm ci && npm run dev   # dashboard on :3000
 ```
 
+## Related work
+
+This is not a new idea. Database MCP servers already exist, and this project was built to learn
+how they keep model-written SQL safe and to measure model accuracy through one. Before writing
+the safety layer, the **source code** (not just the READMEs) of three servers was read; the full
+check-by-check table with file references is in [`docs/related-work.md`](docs/related-work.md).
+
+- **[DBHub](https://github.com/bytebase/dbhub)** (Bytebase): multi-database, including SQLite.
+  Keyword-based read-only check, row cap, and a timeout for server databases only.
+- **[Postgres MCP Pro](https://github.com/crystaldba/postgres-mcp)** (crystaldba): Postgres
+  only. Real parser (`pglast`) and a read-only transaction, in an opt-in restricted mode.
+- **[mcp-sqlite-readonly](https://github.com/Fanom2813/mcp-sqlite-readonly)**: SQLite only.
+  Read-only open flag plus a keyword allow/block list.
+- **[Google MCP Toolbox for Databases](https://github.com/googleapis/genai-toolbox)**: a
+  mediated-access toolbox for many databases; not compared check-by-check because it is not a
+  SQL-validation server.
+
+SQLite support and a SQLite row cap are **not** differences (DBHub has both). What the
+comparison found only in this project:
+
+| Check | DBHub | Postgres MCP Pro | mcp-sqlite-readonly | safe-db-mcp |
+| --- | --- | --- | --- | --- |
+| AST-level validation for SQLite | keyword/regex | parser, Postgres only | keyword/regex | `sqlglot` |
+| SQLite authorizer as a second wall | ✗ | n/a | ✗ | ✓ |
+| Statement timeout on SQLite | server engines only | Postgres only | ✗ | ✓ |
+| Audit log of every call, including blocked | ✗ | ✗ | ✗ | ✓ |
+| Published hostile-query test table | ✗ | ✗ | ✗ | ✓ (above) |
+| Accuracy measured through MCP on a public benchmark | ✗ | ✗ | ✗ | ✓ (Spider) |
+
+The comparison also added eight tests (#33–40): transaction control, `REINDEX`, `ANALYZE`,
+`DETACH`, and a semicolon inside a string literal that defeats a naive statement splitter.
+
 ## Docs
 
 - [`docs/USAGE.md`](docs/USAGE.md) — install and usage
