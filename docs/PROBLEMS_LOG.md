@@ -150,8 +150,9 @@ actually went wrong and what we did about it" that doesn't show up in the commit
 
 - **CORS origins come from the environment, not code.** Hard-coding origins would break the
   self-hosted deploy.
-  **Solution:** added `ALLOWED_ORIGINS` to `Settings` (comma-separated; empty = allow all) and
-  wired it into the FastAPI CORS middleware.
+  **Solution:** added `ALLOWED_ORIGINS` to `Settings` (comma-separated) and wired it into the
+  FastAPI CORS middleware. Empty first meant "allow all"; hardening finding H4 changed it to
+  deny all cross-origin requests unless origins are listed (`docs/HARDENING.md`).
 
 - **SSE streaming dies behind a default nginx proxy.** nginx buffers proxied responses, so the
   `/api/ask` event stream arrives all at once (or times out) instead of token-by-token.
