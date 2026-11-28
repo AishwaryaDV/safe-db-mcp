@@ -1,0 +1,47 @@
+{
+  "final_sql": "SELECT COUNT(DISTINCT department_id) AS departments_with_degree FROM Degree_Programs LIMIT 1",
+  "final_columns": [
+    "departments_with_degree"
+  ],
+  "final_rows": [
+    [
+      10
+    ]
+  ],
+  "answer": "**10 departments** offer at least one degree program.\n\nI counted the distinct `department_id` values in `Degree_Programs`:\n\n```sql\nSELECT COUNT(DISTINCT department_id) AS departments_with_degree\nFROM Degree_Programs\nLIMIT 1\n```\n\n**Assumptions:**\n- A department \"offers a degree\" if it has at least one row in `Degree_Programs`.\n- Every `department_id` there matches a real row in `Departments`. The schema declares this foreign key, but I didn't separately check the data for orphaned IDs.",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "student_transcripts_tracking"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "student_transcripts_tracking",
+        "sql": "SELECT COUNT(DISTINCT department_id) AS departments_with_degree FROM Degree_Programs LIMIT 1"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 3,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 110941,
+  "tokens_out": 463,
+  "latency_ms": 7438,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}
