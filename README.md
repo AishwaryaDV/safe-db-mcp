@@ -234,8 +234,9 @@ returned with `truncated: true`, which can cost accuracy (failure 4 above).
 **Model costs are yours.** Only the agent, the eval and the dashboard's Try page call a model,
 and they use your own key (`anthropic_api` or `gemini` in `.env`). Every call is logged in the
 `llm_calls` table and counted against `DAILY_LLM_BUDGET` (default 200 requests per day); live
-calls above it are refused. The public Try page adds its own caps: 10 questions per visitor per
-day (by hashed IP), 150 per day in total, and 2000 characters per question. Over a cap it
+calls above it are refused. The public Try page adds its own caps, set in `.env`: 10 questions per
+visitor per day by hashed IP (`VISITOR_DAILY_CAP`), 150 per day in total (`GLOBAL_DAILY_CAP`),
+and 2000 characters per question (`MAX_QUESTION_CHARS`). Over a cap it
 returns HTTP 429 with the cached example answers.
 
 **Gemini free tier.** When the eval was built (Oct 2026), the free tier allowed only 20

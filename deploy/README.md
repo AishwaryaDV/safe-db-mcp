@@ -51,7 +51,8 @@ request comes from `TRUSTED_PROXIES` (the local nginx). The reference `nginx.con
 `X-Forwarded-For $proxy_add_x_forwarded_for`, which appends the real client as the last entry.
 
 If `ANTHROPIC_API_KEY` is unavailable or over budget, the backend quietly falls back to Gemini.
-Daily caps (10/visitor, 150/global) protect the budget. Leave the key blank and the read-only
+Daily caps protect the budget: `VISITOR_DAILY_CAP` (default 10) and `GLOBAL_DAILY_CAP`
+(default 150) in `.env`. Leave the key blank and the read-only
 dashboard pages (eval, audit) still serve; only live asks need it.
 
 ## Services + proxy
