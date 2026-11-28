@@ -29,5 +29,11 @@
       "medium": 0.5
     }
   },
-  "experiment": "baseline"
+  "experiment": "baseline",
+  "settings": {
+    "analyst_prompt": "baseline",
+    "hints": "on",
+    "server_config": "eval/eval_config.yaml",
+    "trial": 1
+  }
 }

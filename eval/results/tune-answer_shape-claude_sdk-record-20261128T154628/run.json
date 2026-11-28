@@ -29,5 +29,11 @@
       "hard": 0.0,
       "medium": 0.375
     }
+  },
+  "settings": {
+    "analyst_prompt": "answer_shape",
+    "hints": "on",
+    "server_config": "eval/eval_config.yaml",
+    "trial": 1
   }
 }

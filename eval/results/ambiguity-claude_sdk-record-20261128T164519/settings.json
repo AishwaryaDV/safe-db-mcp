@@ -1,0 +1,6 @@
+{
+  "analyst_prompt": "final_query",
+  "hints": "on",
+  "server_config": "eval/eval_config.yaml",
+  "trial": 1
+}

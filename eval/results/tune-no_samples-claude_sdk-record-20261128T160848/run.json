@@ -29,5 +29,11 @@
       "hard": 0.0,
       "medium": 0.125
     }
+  },
+  "settings": {
+    "analyst_prompt": "baseline",
+    "hints": "on",
+    "server_config": "eval/eval_config_no_samples.yaml",
+    "trial": 1
   }
 }

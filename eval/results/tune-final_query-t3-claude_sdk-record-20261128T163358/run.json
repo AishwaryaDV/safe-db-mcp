@@ -30,5 +30,11 @@
       "hard": 0.6667,
       "medium": 0.5
     }
+  },
+  "settings": {
+    "analyst_prompt": "final_query",
+    "hints": "on",
+    "server_config": "eval/eval_config.yaml",
+    "trial": 3
   }
 }
