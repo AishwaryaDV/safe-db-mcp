@@ -13,6 +13,8 @@
     "scored": 26,
     "excluded_unscorable": 4,
     "execution_accuracy": 0.4231,
+    "audited_scored": 23,
+    "audited_execution_accuracy": 0.4783,
     "first_try_valid_rate": 0.9231,
     "recovery_rate": 0.5,
     "blocked_query_rate": 0.0,

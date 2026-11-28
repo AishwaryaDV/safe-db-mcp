@@ -15,6 +15,8 @@
     "scored": 26,
     "excluded_unscorable": 4,
     "execution_accuracy": 0.3077,
+    "audited_scored": 23,
+    "audited_execution_accuracy": 0.3478,
     "first_try_valid_rate": 1.0,
     "recovery_rate": 0.0,
     "blocked_query_rate": 0.0,
