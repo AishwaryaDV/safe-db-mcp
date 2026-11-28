@@ -219,12 +219,12 @@ def build_server(config: AppConfig) -> MCPServer:
                 )
             else:
                 limits = config.limits
-                rows = limits.max_rows_default if max_rows is None else max_rows
                 result = executor.run_query(
                     entry.path,
                     sql,
-                    max_rows=rows,
+                    max_rows=max_rows,
                     max_rows_cap=limits.max_rows_cap,
+                    max_rows_default=limits.max_rows_default,
                     timeout_s=limits.timeout_s,
                     max_cell_chars=limits.max_cell_chars,
                     max_sql_chars=limits.max_sql_chars,

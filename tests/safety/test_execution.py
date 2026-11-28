@@ -104,3 +104,33 @@ def test_explain_unknown_object():
     result = explain_query(CHINOOK, "SELECT * FROM Nope", max_sql_chars=4000, timeout_s=3)
     assert result.ok is False
     assert result.error_type == "unknown_object"
+
+
+def test_sql_limit_is_honoured_when_max_rows_not_given():
+    # q006 in the eval: the model wrote LIMIT 500 and silently got only the default 100 rows
+    result = run("SELECT TrackId FROM Track LIMIT 500", max_rows=None)
+    assert result.ok and result.row_count == 500 and result.truncated is False
+
+
+def test_sql_limit_above_the_cap_is_still_capped():
+    result = run("SELECT TrackId FROM Track LIMIT 5000", max_rows=None)
+    assert result.row_count == 1000 and result.truncated is True
+
+
+def test_no_limit_and_no_max_rows_uses_the_default():
+    result = run("SELECT TrackId FROM Track", max_rows=None, max_rows_default=100)
+    assert result.row_count == 100 and result.truncated is True
+
+
+def test_explicit_max_rows_wins_over_sql_limit():
+    result = run("SELECT TrackId FROM Track LIMIT 500", max_rows=50)
+    assert result.row_count == 50
+
+
+def test_subquery_limit_does_not_lift_the_default():
+    # an inner LIMIT does not bound the outer result, so it must not raise the row limit
+    result = run(
+        "SELECT TrackId FROM Track WHERE TrackId IN (SELECT TrackId FROM Track LIMIT 900)",
+        max_rows=None,
+    )
+    assert result.row_count == 100 and result.truncated is True
