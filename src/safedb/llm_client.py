@@ -21,6 +21,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import sqlite3
 import time
 from datetime import UTC, datetime
@@ -32,6 +33,8 @@ from pydantic import BaseModel
 from safedb.config import Settings
 
 # --- Neutral result types (the LLMResult contract) ---------------------------
+
+logger = logging.getLogger("safedb.llm_client")
 
 
 class ToolCall(BaseModel):
@@ -466,13 +469,29 @@ class LLMClient:
                 model, messages, tools, response_schema, temperature
             )
         except Exception as exc:
-            # Fallback: a Claude backend (login or keyed) -> gemini, once.
-            if backend_name in self._FALLS_BACK_TO_GEMINI and self._backend_override is None:
+            # Fallback: a Claude backend (login or keyed) -> gemini, once, and only when a Gemini
+            # key is configured. Otherwise, or if Gemini fails too, the original Claude error is
+            # raised, so the real cause (bad key, no credit, outage) is what gets reported.
+            if backend_name not in self._FALLS_BACK_TO_GEMINI or self._backend_override is not None:
+                raise
+            if not self.settings.gemini_api_key:
+                logger.warning(
+                    "%s call failed (%s); no GEMINI_API_KEY set, so no fallback",
+                    backend_name,
+                    exc,
+                )
+                raise
+            logger.warning("%s call failed (%s); falling back to gemini", backend_name, exc)
+            try:
                 fb = self._make_backend("gemini")
                 fb_started = time.monotonic()
                 text, tool_calls, usage = fb.generate(
                     model, messages, tools, response_schema, temperature
                 )
+            except Exception as fb_exc:
+                exc.add_note(f"gemini fallback also failed: {fb_exc}")
+                raise exc from fb_exc
+            else:
                 return LLMResult(
                     text=text,
                     tool_calls=tool_calls,
@@ -482,7 +501,6 @@ class LLMClient:
                     model=fb.default_model,
                     cached=False,
                 )
-            raise exc
         return LLMResult(
             text=text,
             tool_calls=tool_calls,

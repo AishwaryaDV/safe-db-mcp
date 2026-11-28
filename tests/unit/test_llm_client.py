@@ -111,7 +111,12 @@ def test_anthropic_api_backend_selection(tmp_path):
 
 @pytest.mark.unit
 def test_anthropic_api_falls_back_to_gemini(tmp_path, monkeypatch):
-    settings = Settings(llm_backend="anthropic_api", anthropic_api_key="sk-test", llm_mode="record")
+    settings = Settings(
+        llm_backend="anthropic_api",
+        anthropic_api_key="sk-test",
+        gemini_api_key="g-test",
+        llm_mode="record",
+    )
     client = LLMClient(
         settings, db_path=tmp_path / "audit.sqlite", cache_dir=tmp_path / "llm_cache"
     )
@@ -133,3 +138,62 @@ def test_anthropic_api_falls_back_to_gemini(tmp_path, monkeypatch):
     result = client.generate(MESSAGES)
     assert result.backend == "gemini"
     assert result.text == "fallback answer"
+
+
+class _AnthropicDown:
+    def generate(self, *args):
+        raise RuntimeError("Your credit balance is too low to access the Anthropic API")
+
+
+@pytest.mark.unit
+def test_no_gemini_key_skips_fallback_and_raises_the_real_error(tmp_path, monkeypatch):
+    # The live smoke test hit exactly this: no Anthropic credit and no Gemini key used to
+    # surface as a confusing "No API key was provided" error from the Gemini client.
+    settings = Settings(
+        _env_file=None,
+        llm_backend="anthropic_api",
+        anthropic_api_key="sk-test",
+        gemini_api_key=None,
+        llm_mode="record",
+    )
+    client = LLMClient(
+        settings, db_path=tmp_path / "audit.sqlite", cache_dir=tmp_path / "llm_cache"
+    )
+    built = []
+
+    def make(name):
+        built.append(name)
+        return _AnthropicDown()
+
+    monkeypatch.setattr(client, "_make_backend", make)
+    with pytest.raises(RuntimeError, match="credit balance is too low"):
+        client.generate(MESSAGES)
+    assert built == ["anthropic_api"]  # gemini was never tried
+
+
+@pytest.mark.unit
+def test_failed_fallback_still_raises_the_original_error(tmp_path, monkeypatch):
+    settings = Settings(
+        llm_backend="anthropic_api",
+        anthropic_api_key="sk-test",
+        gemini_api_key="g-test",
+        llm_mode="record",
+    )
+    client = LLMClient(
+        settings, db_path=tmp_path / "audit.sqlite", cache_dir=tmp_path / "llm_cache"
+    )
+
+    class GeminiDown:
+        default_model = "gemini-3.5-flash"
+
+        def generate(self, *args):
+            raise RuntimeError("gemini quota exceeded")
+
+    monkeypatch.setattr(
+        client,
+        "_make_backend",
+        lambda name: GeminiDown() if name == "gemini" else _AnthropicDown(),
+    )
+    with pytest.raises(RuntimeError, match="credit balance is too low") as info:
+        client.generate(MESSAGES)
+    assert any("gemini quota exceeded" in note for note in info.value.__notes__)
