@@ -184,3 +184,17 @@ actually went wrong and what we did about it" that doesn't show up in the commit
 - **`eval/results/` is gitignored, so a fresh deploy had an empty Eval page.**
   **Solution:** force-committed one canonical run (`eval/results/baseline-tune/`) so the
   dashboard ships with real data; further runs stay ignored.
+
+## Production smoke test (bring-your-own-key path)
+
+- **A failed Anthropic call surfaced as a Gemini error.** With no Anthropic credit and no Gemini
+  key, the fallback tried Gemini anyway and the user-facing failure was the Gemini client's
+  "No API key was provided", hiding the real cause.
+  **Solution:** fall back only when `GEMINI_API_KEY` is set; otherwise, or if Gemini fails too,
+  raise the original Anthropic error (Gemini's failure is attached as a note) and log which
+  happened.
+
+- **The Gemini fallback had never worked.** It passed the Claude model name to Gemini, which
+  returned 404. The unit test used a fake Gemini that ignored the model, so it never showed.
+  **Solution:** the fallback asks Gemini for its own default model, and the test now asserts it.
+
