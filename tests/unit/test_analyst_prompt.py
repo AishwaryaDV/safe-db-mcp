@@ -6,10 +6,17 @@ from safedb.server import ANALYST_PROMPT, analyst_prompt
 
 
 @pytest.mark.unit
-def test_default_is_the_unchanged_baseline_prompt(monkeypatch):
-    # The committed replay cache is keyed on this exact text; the default must not drift.
+def test_default_is_final_query(monkeypatch):
     monkeypatch.delenv("ANALYST_PROMPT", raising=False)
-    assert analyst_prompt("chinook") == ANALYST_PROMPT.format(database="chinook")
+    assert analyst_prompt("chinook") == analyst_prompt("chinook", variant="final_query")
+
+
+@pytest.mark.unit
+def test_baseline_variant_is_the_unchanged_original_prompt():
+    # The recorded baseline runs are keyed on this exact text; it must not drift.
+    assert analyst_prompt("chinook", variant="baseline") == ANALYST_PROMPT.format(
+        database="chinook"
+    )
 
 
 @pytest.mark.unit
