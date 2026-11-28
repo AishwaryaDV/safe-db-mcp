@@ -64,8 +64,24 @@ class Settings(BaseSettings):
     trusted_proxies: str = "127.0.0.1,::1"  # peers whose X-Forwarded-For we trust (nginx host)
 
 
+def _resolve(value: str, base: Path) -> str:
+    """An absolute path for ``value``, read relative to ``base`` when it is relative."""
+    p = Path(value).expanduser()
+    return str(p if p.is_absolute() else (base / p).resolve())
+
+
 def load_config(path: str | Path = "config.yaml") -> AppConfig:
-    """Load and validate config.yaml from ``path``."""
-    text = Path(path).read_text(encoding="utf-8")
-    data = yaml.safe_load(text) or {}
-    return AppConfig(**data)
+    """Load and validate config.yaml from ``path``.
+
+    Relative database paths and ``audit_db`` are resolved against the config file's own
+    directory, not the process's working directory, so an MCP client (Claude Desktop, Cursor)
+    that starts the server from elsewhere still finds the files.
+    """
+    config_file = Path(path).expanduser().resolve()
+    data = yaml.safe_load(config_file.read_text(encoding="utf-8")) or {}
+    config = AppConfig(**data)
+    base = config_file.parent
+    for db in config.databases:
+        db.path = _resolve(db.path, base)
+    config.audit_db = _resolve(config.audit_db, base)
+    return config
