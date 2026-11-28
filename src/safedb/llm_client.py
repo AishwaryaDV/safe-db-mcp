@@ -485,8 +485,9 @@ class LLMClient:
             try:
                 fb = self._make_backend("gemini")
                 fb_started = time.monotonic()
+                # Gemini runs its own model; passing the Claude model name made it 404.
                 text, tool_calls, usage = fb.generate(
-                    model, messages, tools, response_schema, temperature
+                    fb.default_model, messages, tools, response_schema, temperature
                 )
             except Exception as fb_exc:
                 exc.add_note(f"gemini fallback also failed: {fb_exc}")

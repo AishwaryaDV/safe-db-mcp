@@ -125,10 +125,13 @@ def test_anthropic_api_falls_back_to_gemini(tmp_path, monkeypatch):
         def generate(self, *args):
             raise RuntimeError("anthropic down / bad key")
 
+    models_asked = []
+
     class FakeGemini:
         default_model = "gemini-3.5-flash"
 
-        def generate(self, *args):
+        def generate(self, model, *args):
+            models_asked.append(model)
             return ("fallback answer", [], Usage(input_tokens=1, output_tokens=1))
 
     monkeypatch.setattr(
@@ -138,6 +141,8 @@ def test_anthropic_api_falls_back_to_gemini(tmp_path, monkeypatch):
     result = client.generate(MESSAGES)
     assert result.backend == "gemini"
     assert result.text == "fallback answer"
+    # the fallback must ask Gemini for a Gemini model, not the Claude one (a live call 404'd)
+    assert models_asked == ["gemini-3.5-flash"]
 
 
 class _AnthropicDown:
