@@ -116,3 +116,27 @@ def test_rescore_recomputes_match_from_stored_rows():
     record = {"id": "q1", "final_rows": [["Julia", "USA"]], "match": False, "first_try_valid": True}
     (out,) = rescore([record], gold)
     assert out["match"] is True and out["recovered"] is False
+
+
+@pytest.mark.unit
+def test_audited_accuracy_leaves_out_disputed_gold_only():
+    def rec(qid, match):
+        return {
+            "id": qid,
+            "match": match,
+            "scorable": True,
+            "first_try_valid": True,
+            "steps": [],
+            "blocked_count": 0,
+            "tool_calls": 1,
+            "latency_ms": 1,
+            "tokens_in": 1,
+            "tokens_out": 1,
+        }
+
+    records = [rec("q1", True), rec("q2", False), rec("q3", False), rec("q4", True)]
+    m = compute_metrics(records, disputed={"q2"})
+    assert m["execution_accuracy"] == 0.5  # strict score is unchanged
+    assert m["audited_scored"] == 3
+    assert m["audited_execution_accuracy"] == round(2 / 3, 4)
+    assert compute_metrics(records, disputed=set())["audited_execution_accuracy"] == 0.5

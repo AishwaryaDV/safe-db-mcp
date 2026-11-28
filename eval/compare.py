@@ -35,9 +35,9 @@ def format_table(metas: list[dict[str, Any]]) -> str:
     """Render a markdown comparison table (pure, testable)."""
     header = (
         "| experiment | split | trial | model "
-        "| exec acc | first-try | recovery | blocked | scored |"
+        "| exec acc | audited | first-try | recovery | blocked | scored |"
     )
-    sep = "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+    sep = "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
     lines = [header, sep]
     order = sorted(
         metas, key=lambda m: (m.get("experiment", ""), m.get("split", ""), m.get("trial", 1))
@@ -47,7 +47,8 @@ def format_table(metas: list[dict[str, Any]]) -> str:
         lines.append(
             f"| {meta.get('experiment', '?')} | {meta['split']} | {meta.get('trial', 1)} "
             f"| {meta.get('model', '?')} "
-            f"| {m['execution_accuracy']} | {m['first_try_valid_rate']} | {m['recovery_rate']} "
+            f"| {m['execution_accuracy']} | {m.get('audited_execution_accuracy', '—')} "
+            f"| {m['first_try_valid_rate']} | {m['recovery_rate']} "
             f"| {m['blocked_query_rate']} | {m.get('scored', m.get('questions'))} |"
         )
     return "\n".join(lines)
@@ -55,17 +56,26 @@ def format_table(metas: list[dict[str, Any]]) -> str:
 
 def format_summary(metas: list[dict[str, Any]]) -> str:
     """Execution accuracy across repeat trials per (experiment, split): n, mean, min, max."""
-    groups: dict[tuple[str, str], list[float]] = {}
+    groups: dict[tuple[str, str], list[tuple[float, float | None]]] = {}
     for meta in metas:
         key = (meta.get("experiment", "?"), meta["split"])
-        groups.setdefault(key, []).append(meta["metrics"]["execution_accuracy"])
+        m = meta["metrics"]
+        groups.setdefault(key, []).append(
+            (m["execution_accuracy"], m.get("audited_execution_accuracy"))
+        )
     lines = [
-        "| experiment | split | trials | mean acc | min | max |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| experiment | split | trials | mean acc | min | max | mean audited |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
-    for (exp, split), accs in sorted(groups.items()):
+    for (exp, split), pairs in sorted(groups.items()):
+        accs = [a for a, _ in pairs]
         mean = round(sum(accs) / len(accs), 4)
-        lines.append(f"| {exp} | {split} | {len(accs)} | {mean} | {min(accs)} | {max(accs)} |")
+        audited = [b for _, b in pairs if b is not None]
+        mean_audited = round(sum(audited) / len(audited), 4) if audited else "—"
+        lines.append(
+            f"| {exp} | {split} | {len(accs)} | {mean} | {min(accs)} | {max(accs)} "
+            f"| {mean_audited} |"
+        )
     return "\n".join(lines)
 
 

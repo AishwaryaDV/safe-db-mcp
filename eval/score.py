@@ -89,8 +89,19 @@ def _mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
-def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
-    """Headline metrics from per-question records (see the eval harness spec)."""
+def compute_metrics(
+    records: list[dict[str, Any]], disputed: set[str] | None = None
+) -> dict[str, Any]:
+    """Headline metrics from per-question records (see the eval harness spec).
+
+    ``execution_accuracy`` is the strict score over every scorable question. The audited score
+    also leaves out questions whose gold answer ``eval.gold_audit`` shows to be wrong; it is
+    reported next to the strict score, never instead of it.
+    """
+    if disputed is None:
+        from eval.gold_audit import load_disputed
+
+        disputed = load_disputed()
     n = len(records)
     if n == 0:
         return {"questions": 0}
@@ -113,6 +124,9 @@ def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
     tool_calls = [r["tool_calls"] for r in records]
     latencies = [r["latency_ms"] for r in records]
 
+    audited = [r for r in scorable if r.get("id") not in disputed]
+    audited_matches = sum(1 for r in audited if r["match"])
+
     by_difficulty: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in scorable:
         by_difficulty[r.get("difficulty", "unknown")].append(r)
@@ -122,6 +136,8 @@ def compute_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
         "scored": len(scorable),
         "excluded_unscorable": n - len(scorable),
         "execution_accuracy": round(matches / denom, 4),
+        "audited_scored": len(audited),
+        "audited_execution_accuracy": round(audited_matches / (len(audited) or 1), 4),
         "first_try_valid_rate": round(first_try / denom, 4),
         "recovery_rate": round(recovered / len(failed_first), 4) if failed_first else 0.0,
         "blocked_query_rate": round(blocked / run_query_attempts, 4) if run_query_attempts else 0.0,
