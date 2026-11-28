@@ -146,6 +146,23 @@ actually went wrong and what we did about it" that doesn't show up in the commit
   while newer runs report `scored`.
   **Solution:** read `m.get('scored', m.get('questions'))` so both shapes format.
 
+- **Experiments on the Claude path would have replayed the baseline.** The Agent SDK runs the
+  whole tool loop, so its cache keys on the question and system prompt only; a server-only
+  change (sample rows, hints) produced the same key.
+  **Solution:** add a fingerprint of the server-side settings (tool descriptions hash, limits,
+  hints) to the key, and re-key the 30 committed cache files so the baseline replays exactly.
+
+- **Most "misses" were right answers graded on the wrong query.** The harness grades the last
+  successful `run_query`, but the model often ended on an exploratory query (extra count
+  columns, top-5 to check ties) and answered correctly in prose.
+  **Solution:** prompt experiments. `answer_shape` (only asked-for columns, one row for "the
+  most") moved tune accuracy 42.3% → 46.2%; `final_query` (also: end with one query that returns
+  exactly the answer) moved it to 65.4%. Holdout confirmation pending.
+
+- **Claude input tokens showed ~8 per question.** The Agent SDK reports prompt-cache reads and
+  writes separately from fresh input tokens.
+  **Solution:** sum all three; runs recorded after the fix report the real prompt size.
+
 ## P7 — API & dashboard
 
 - **CORS origins come from the environment, not code.** Hard-coding origins would break the
