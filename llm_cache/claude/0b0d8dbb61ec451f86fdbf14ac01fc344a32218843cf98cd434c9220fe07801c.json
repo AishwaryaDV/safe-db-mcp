@@ -1,0 +1,56 @@
+{
+  "final_sql": "SELECT t.Template_Type_Code FROM Documents d JOIN Templates t ON d.Template_ID = t.Template_ID GROUP BY t.Template_Type_Code ORDER BY COUNT(*) DESC LIMIT 1",
+  "final_columns": [
+    "Template_Type_Code"
+  ],
+  "final_rows": [
+    [
+      "BK"
+    ]
+  ],
+  "answer": "The most commonly used template type code in documents is **`BK`**, used by 5 documents. The next is `PP` with 4, so there is no tie for first place.\n\nI counted each row in `Documents` once and matched it to its template type through `Templates.Template_ID`.",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "cre_Doc_Template_Mgt"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "cre_Doc_Template_Mgt",
+        "sql": "SELECT t.Template_Type_Code, COUNT(*) AS n FROM Documents d JOIN Templates t ON d.Template_ID = t.Template_ID GROUP BY t.Template_Type_Code ORDER BY n DESC LIMIT 5"
+      },
+      "ok": true,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "cre_Doc_Template_Mgt",
+        "sql": "SELECT t.Template_Type_Code FROM Documents d JOIN Templates t ON d.Template_ID = t.Template_ID GROUP BY t.Template_Type_Code ORDER BY COUNT(*) DESC LIMIT 1"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 4,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 134774,
+  "tokens_out": 544,
+  "latency_ms": 8528,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

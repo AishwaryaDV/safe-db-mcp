@@ -1,0 +1,47 @@
+{
+  "final_sql": "SELECT AVG(LifeExpectancy) AS avg_life_expectancy FROM country WHERE Region = 'Central Africa' LIMIT 1",
+  "final_columns": [
+    "avg_life_expectancy"
+  ],
+  "final_rows": [
+    [
+      50.31111111111111
+    ]
+  ],
+  "answer": "The average life expectancy for countries in the Central Africa region is **about 50.31 years**.\n\nAssumptions:\n- This is a simple average across countries, with each country counted equally regardless of population.\n- \"Central Africa\" means countries whose `Region` in the `country` table is exactly `'Central Africa'`.\n- Any country in the region with no life expectancy value is left out of the average.\n\nThe query behind this result:\n\n```sql\nSELECT AVG(LifeExpectancy) AS avg_life_expectancy\nFROM country\nWHERE Region = 'Central Africa'\nLIMIT 1\n```",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "world_1"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "world_1",
+        "sql": "SELECT AVG(LifeExpectancy) AS avg_life_expectancy FROM country WHERE Region = 'Central Africa' LIMIT 1"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 3,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 106944,
+  "tokens_out": 444,
+  "latency_ms": 7462,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

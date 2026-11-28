@@ -1,0 +1,59 @@
+{
+  "final_sql": "SELECT s.last_name FROM Students s JOIN Addresses a ON s.current_address_id = a.address_id WHERE a.state_province_county = 'NorthCarolina' AND NOT EXISTS (SELECT 1 FROM Student_Enrolment e WHERE e.student_id = s.student_id) LIMIT 100",
+  "final_columns": [
+    "last_name"
+  ],
+  "final_rows": [
+    [
+      "Gleichner"
+    ],
+    [
+      "Weimann"
+    ]
+  ],
+  "answer": "Two students currently live in North Carolina and haven't registered in any degree program:\n\n- **Gleichner**\n- **Weimann**\n\nAssumptions:\n- \"Currently live\" refers to each student's current address, not their permanent address.\n- The state is stored without a space, as `NorthCarolina`.\n- \"Not registered in any degree program\" means the student has no record in `Student_Enrolment`.",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "student_transcripts_tracking"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "student_transcripts_tracking",
+        "sql": "SELECT DISTINCT state_province_county FROM Addresses ORDER BY 1 LIMIT 50"
+      },
+      "ok": true,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "student_transcripts_tracking",
+        "sql": "SELECT s.last_name FROM Students s JOIN Addresses a ON s.current_address_id = a.address_id WHERE a.state_province_county = 'NorthCarolina' AND NOT EXISTS (SELECT 1 FROM Student_Enrolment e WHERE e.student_id = s.student_id) LIMIT 100"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 4,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 142171,
+  "tokens_out": 624,
+  "latency_ms": 9230,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}
