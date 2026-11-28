@@ -1,0 +1,21 @@
+"""The analyst prompt variants used by the eval's prompt experiment."""
+
+import pytest
+
+from safedb.server import ANALYST_PROMPT, analyst_prompt
+
+
+@pytest.mark.unit
+def test_default_is_the_unchanged_baseline_prompt(monkeypatch):
+    # The committed replay cache is keyed on this exact text; the default must not drift.
+    monkeypatch.delenv("ANALYST_PROMPT", raising=False)
+    assert analyst_prompt("chinook") == ANALYST_PROMPT.format(database="chinook")
+
+
+@pytest.mark.unit
+def test_env_selects_answer_shape_variant(monkeypatch):
+    monkeypatch.setenv("ANALYST_PROMPT", "answer_shape")
+    text = analyst_prompt("chinook")
+    assert text.startswith(ANALYST_PROMPT.format(database="chinook"))
+    assert "only the columns the question asks for" in text
+    assert "LIMIT 1" in text

@@ -74,6 +74,25 @@ ANALYST_PROMPT = (
     "- Never attempt to change data; these tools are read-only."
 )
 
+# Opt-in prompt variants, selected with ANALYST_PROMPT=<name> so an eval experiment can compare
+# them against the baseline wording without touching it.
+ANSWER_SHAPE_RULES = (
+    "\n- Return only the columns the question asks for; do not add counts, sort keys or other"
+    " helper columns you used to find the answer.\n"
+    "- When the question asks for the single highest, lowest, most or least item, return one row"
+    " (LIMIT 1) and mention any ties in your answer instead of returning extra rows."
+)
+ANALYST_PROMPTS = {
+    "baseline": ANALYST_PROMPT,
+    "answer_shape": ANALYST_PROMPT + ANSWER_SHAPE_RULES,
+}
+
+
+def analyst_prompt(database: str, variant: str | None = None) -> str:
+    """The analyst system prompt for ``database``, in the configured variant."""
+    name = variant or Settings().analyst_prompt
+    return ANALYST_PROMPTS[name].format(database=database)
+
 
 def _clamp_sample_rows(value: int | None, default: int) -> int:
     n = default if value is None else value
@@ -243,7 +262,7 @@ def build_server(config: AppConfig) -> MCPServer:
 
     @mcp.prompt(name="analyst")
     def analyst(database: str) -> str:
-        return ANALYST_PROMPT.format(database=database)
+        return analyst_prompt(database)
 
     return mcp
 

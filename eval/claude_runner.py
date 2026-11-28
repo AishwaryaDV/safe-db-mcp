@@ -22,7 +22,7 @@ from typing import Any
 
 from safedb.agent import AgentResult, Step
 from safedb.llm_client import CacheMiss
-from safedb.server import ANALYST_PROMPT
+from safedb.server import analyst_prompt
 
 MCP_SERVER_NAME = "safedb"
 TOOL_PREFIX = f"mcp__{MCP_SERVER_NAME}__"
@@ -208,7 +208,7 @@ async def answer_question_claude(
     ``fallback`` (off for the eval baseline, on in production) degrades to the Gemini per-turn
     path if the Claude SDK errors, so the live site answers instead of erroring.
     """
-    system_prompt = ANALYST_PROMPT.format(database=db)
+    system_prompt = analyst_prompt(db)
     key = _cache_key(db, question, model, system_prompt, server_fingerprint(config_path))
 
     if mode == "replay":

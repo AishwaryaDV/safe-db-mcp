@@ -75,7 +75,7 @@ async def run(
     # Imported here so unit tests that import this module don't require mcp / the Agent SDK.
     from eval.claude_runner import answer_question_claude
     from safedb.agent import answer_question
-    from safedb.server import ANALYST_PROMPT
+    from safedb.server import analyst_prompt
 
     exp_name, config_path = _apply_experiment(experiment, config_path)
     questions = _load_split(split)
@@ -105,7 +105,7 @@ async def run(
         # The model writing the same SQL or deriving the same result is it being correct, not a
         # leak, so we only inspect our authored content.
         authored = [
-            {"role": "system", "content": ANALYST_PROMPT.format(database=q["db"])},
+            {"role": "system", "content": analyst_prompt(q["db"])},
             {"role": "user", "content": q["question"]},
         ]
         reason = find_leak(authored, q["gold_sql"], q["gold_result"])
