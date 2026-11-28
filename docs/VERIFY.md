@@ -37,9 +37,9 @@
 ## P4 — Real client proof
 **See it:** add the server to Claude Desktop / Cursor and ask plain-English Chinook questions; watch it call `describe_schema`, write SQL, answer. Screenshot + GIF are the artifacts.
 **Verify (gate):**
-- [ ] Five Chinook questions answered through a real client
+- [x] Five Chinook questions answered through a real client (Claude Code; `docs/CLIENT_TEST.md`)
 - [ ] GIF recorded and saved in the repo
-- [ ] Tool descriptions revised once
+- [x] Tool descriptions revised once (v2, then v3; `tool_descriptions.py`)
 **Owner:** Claude Desktop or Cursor installed; Claude login active.
 
 ## P5 — Eval harness
@@ -54,7 +54,7 @@
 **See it:** `python -m eval.compare` → side-by-side table with accuracy delta for each experiment. Ambiguity transcripts show ask-vs-guess.
 **Verify (gate):**
 - [x] Both experiments on tune; comparison table generated from `run.json`
-- [ ] Ambiguity set run; owner scores in `ambiguity_scores.csv`; script reports counts — run recorded 2026-11-28; owner scoring pending
+- [x] Ambiguity set run; owner scores in `ambiguity_scores.csv`; script reports counts (10/10 good, 2026-11-28)
 - [x] Final settings chosen; one holdout run recorded (never tuned on)
 
 ## P7 — Dashboard, deploy, docs
@@ -76,6 +76,6 @@ are batched at the end:
       based on anything the model fumbled.
 - [x] P5 — provide an LLM backend for the one-time eval `record` run (likely the local
       `claude_sdk` login; else a `GEMINI_API_KEY`), then commit the baseline cache + metrics.
-- [ ] P6 — score the 10 ambiguity answers (good/bad) in `ambiguity_scores.csv`.
+- [x] P6 — score the 10 ambiguity answers (good/bad) in `ambiguity_scores.csv`.
 - [ ] P7 — deploy frontend + backend to the owner's server; capture the final demo GIF and
       add the live link to the README.
