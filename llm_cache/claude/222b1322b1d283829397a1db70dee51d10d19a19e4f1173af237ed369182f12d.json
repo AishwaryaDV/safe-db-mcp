@@ -1,0 +1,24 @@
+{
+  "final_sql": null,
+  "final_columns": null,
+  "final_rows": null,
+  "answer": "Do you want the **locations of your top individual customers by total spend** (for example, the top 10 with their city and country), or the **countries ranked by total customer revenue**?",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 1,
+  "blocked_count": 0,
+  "first_try_valid": false,
+  "recovered": false,
+  "tokens_in": 51693,
+  "tokens_out": 263,
+  "latency_ms": 5705,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": "no_successful_query"
+}
