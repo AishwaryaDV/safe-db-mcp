@@ -41,7 +41,17 @@ V1 = {
     "explain_query": EXPLAIN_QUERY,
 }
 
-DESCRIPTION_SETS = {"v1": V1}
+# v2: the real-client test and the eval (q006, q049) showed the model never asks for more than
+# the default 100 rows, so complete-list questions came back truncated.
+RUN_QUERY_V2 = (
+    "Run one read-only SELECT against a database and get the rows back; anything else is "
+    "rejected. Results stop at 100 rows unless you pass max_rows (up to 1000), so raise it when "
+    "the question asks for a complete list. Call describe_schema first to get exact table and "
+    "column names."
+)
+V2 = V1 | {"run_query": RUN_QUERY_V2}
+
+DESCRIPTION_SETS = {"v1": V1, "v2": V2}
 
 
 def _version(version: str | None) -> str:

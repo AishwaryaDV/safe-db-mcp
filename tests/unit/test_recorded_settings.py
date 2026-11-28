@@ -10,6 +10,7 @@ def test_snapshot_round_trips_through_the_env(monkeypatch):
         monkeypatch.delenv(env, raising=False)
     monkeypatch.setenv("ANALYST_PROMPT", "baseline")
     monkeypatch.setenv("HINTS", "off")
+    monkeypatch.setenv("TOOL_DESCRIPTIONS", "v1")
     snap = _settings_snapshot("eval/eval_config.yaml", 2)
     assert snap == {
         "analyst_prompt": "baseline",
@@ -21,5 +22,6 @@ def test_snapshot_round_trips_through_the_env(monkeypatch):
 
     monkeypatch.setenv("ANALYST_PROMPT", "final_query")
     monkeypatch.setenv("HINTS", "on")
+    monkeypatch.setenv("TOOL_DESCRIPTIONS", "v2")
     apply_recorded_settings(snap)  # restoring a recorded run overrides the current defaults
     assert _settings_snapshot("eval/eval_config.yaml", 2) == snap
