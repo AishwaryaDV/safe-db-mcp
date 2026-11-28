@@ -100,9 +100,7 @@ def test_every_call_logged(tmp_path):
 def test_anthropic_api_backend_selection(tmp_path):
     from safedb.llm_client import ClaudeBackend
 
-    settings = Settings(
-        llm_backend="anthropic_api", anthropic_api_key="sk-test", llm_mode="record"
-    )
+    settings = Settings(llm_backend="anthropic_api", anthropic_api_key="sk-test", llm_mode="record")
     client = LLMClient(
         settings, db_path=tmp_path / "audit.sqlite", cache_dir=tmp_path / "llm_cache"
     )
@@ -113,9 +111,7 @@ def test_anthropic_api_backend_selection(tmp_path):
 
 @pytest.mark.unit
 def test_anthropic_api_falls_back_to_gemini(tmp_path, monkeypatch):
-    settings = Settings(
-        llm_backend="anthropic_api", anthropic_api_key="sk-test", llm_mode="record"
-    )
+    settings = Settings(llm_backend="anthropic_api", anthropic_api_key="sk-test", llm_mode="record")
     client = LLMClient(
         settings, db_path=tmp_path / "audit.sqlite", cache_dir=tmp_path / "llm_cache"
     )

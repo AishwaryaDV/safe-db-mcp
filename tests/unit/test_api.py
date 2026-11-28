@@ -139,9 +139,7 @@ def test_ask_streams_and_caps(client):
 
 def _req(host, xff=None):
     headers = {"x-forwarded-for": xff} if xff else {}
-    return type(
-        "R", (), {"client": type("C", (), {"host": host})(), "headers": headers}
-    )()
+    return type("R", (), {"client": type("C", (), {"host": host})(), "headers": headers})()
 
 
 def test_client_ip_trusts_forwarded_only_from_trusted_peer():

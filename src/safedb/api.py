@@ -360,9 +360,7 @@ async def _run_agent(database, question, config_path, settings, on_step=None):
     from safedb.llm_client import LLMClient
 
     llm = LLMClient(settings, db_path=load_config(config_path).audit_db)
-    return await answer_question(
-        llm, database, question, config_path=config_path, on_step=on_step
-    )
+    return await answer_question(llm, database, question, config_path=config_path, on_step=on_step)
 
 
 app = create_app()
