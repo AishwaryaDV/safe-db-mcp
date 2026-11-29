@@ -1,0 +1,65 @@
+{
+  "final_sql": "SELECT Template_Type_Code, Template_Type_Description FROM Ref_Template_Types LIMIT 100",
+  "final_columns": [
+    "Template_Type_Code",
+    "Template_Type_Description"
+  ],
+  "final_rows": [
+    [
+      "PPT",
+      "Presentation"
+    ],
+    [
+      "CV",
+      "CV"
+    ],
+    [
+      "AD",
+      "Advertisement"
+    ],
+    [
+      "PP",
+      "Paper"
+    ],
+    [
+      "BK",
+      "Book"
+    ]
+  ],
+  "answer": "There are five template types:\n\n| Type code | Description |\n|---|---|\n| PPT | Presentation |\n| CV | CV |\n| AD | Advertisement |\n| PP | Paper |\n| BK | Book |\n\nI took \"all template types\" to mean every entry in the `Ref_Template_Types` reference table, whether or not any template uses it.",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "cre_Doc_Template_Mgt"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "cre_Doc_Template_Mgt",
+        "sql": "SELECT Template_Type_Code, Template_Type_Description FROM Ref_Template_Types LIMIT 100"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 3,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 106777,
+  "tokens_out": 346,
+  "latency_ms": 6835,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

@@ -1,0 +1,6 @@
+# Experiment 3: analyst prompt adds answer-shape rules (only the asked-for columns; one row for
+# "the most/least" questions). Targets failures 2 and 3 in the README.
+name: answer_shape
+server_config: eval/eval_config.yaml
+env:
+  ANALYST_PROMPT: "answer_shape"

@@ -87,3 +87,62 @@ def test_allowed_tools_are_only_safe_mcp_tools():
     assert all(t.startswith(TOOL_PREFIX) for t in ALLOWED_TOOLS)
     for builtin in ("Bash", "Read", "Write", "Edit", "WebFetch"):
         assert builtin not in ALLOWED_TOOLS
+
+
+def _write_config(path, sample_rows):
+    path.write_text(
+        "databases:\n  - name: chinook\n    path: x.sqlite\n"
+        f"limits:\n  sample_rows_default: {sample_rows}\n",
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+@pytest.mark.unit
+def test_cache_key_changes_with_server_experiment_settings(tmp_path, monkeypatch):
+    from eval.claude_runner import _cache_key, server_fingerprint
+
+    monkeypatch.delenv("HINTS", raising=False)
+    samples_on = _write_config(tmp_path / "on.yaml", 3)
+    samples_off = _write_config(tmp_path / "off.yaml", 0)
+
+    base = server_fingerprint(samples_on)
+    assert server_fingerprint(samples_on) == base  # deterministic
+    assert server_fingerprint(samples_off) != base  # sample_rows experiment
+
+    monkeypatch.setenv("HINTS", "off")
+    assert server_fingerprint(samples_on) != base  # hints experiment
+
+    def key(fp):
+        return _cache_key("chinook", "q", "sonnet", "prompt", fp)
+
+    assert key(base) != key(server_fingerprint(samples_on))
+
+
+@pytest.mark.unit
+def test_tokens_in_counts_prompt_cache_reads_and_writes():
+    usage = {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 1200,
+        "cache_read_input_tokens": 5000,
+        "output_tokens": 300,
+    }
+    result = build_result_from_blocks([], answer="x", usage=usage, model="sonnet", latency_ms=1)
+    assert result.tokens_in == 6208
+    assert result.tokens_out == 300
+
+
+@pytest.mark.unit
+def test_trial_number_separates_cache_but_trial_one_keeps_old_keys(tmp_path, monkeypatch):
+    from eval.claude_runner import server_fingerprint
+
+    config = _write_config(tmp_path / "c.yaml", 3)
+    monkeypatch.delenv("HINTS", raising=False)
+    monkeypatch.delenv("EVAL_TRIAL", raising=False)
+    default = server_fingerprint(config)
+
+    monkeypatch.setenv("EVAL_TRIAL", "1")
+    assert server_fingerprint(config) == default  # recorded keys stay valid
+
+    monkeypatch.setenv("EVAL_TRIAL", "2")
+    assert server_fingerprint(config) != default

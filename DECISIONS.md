@@ -16,6 +16,12 @@ these.
 | 2026-10-28 | Eval model (Claude backend) | `claude-sonnet-5`, thinking disabled | Owner approved Sonnet over Opus; strong at text-to-SQL, cheaper/lighter on rate limits; model is recorded in each `run.json` |
 | 2026-10-28 | Eval on both backends | Record on Claude (Sonnet 5) and also on Gemini free tier | Gemini is the deployed fallback, so the eval confirms it performs comparably through the same server (needs `GEMINI_API_KEY` when we reach it) |
 | 2026-10-29 | Production LLM backend | Claude primary (owner logs a Claude session in on the server), Gemini as fallback/overflow | Owner can't rely on the Gemini free tier (20 calls/day, flaky); keeps the same model as dev; matches reddit-outreach (Claude primary, Gemini overflow). The Claude per-question path falls back to the Gemini per-turn path on error. |
+| 2026-11-28 | Production LLM backend (supersedes 2026-10-29) | `anthropic_api` with the host's own API key, Gemini as fallback | A hosted product pays for model calls with a key, like any API product; a `claude login` session is for local development and testing only (`deploy/README.md`) |
+| 2026-11-28 | Result comparison: column order | Ignored (same column count still required) | The brief's rule compared columns position by position; Spider's official test-suite evaluation (`result_eq` in taoyds/test-suite-sql-eval) accepts any column order. Changed one holdout answer (q050); no practice run changed |
+| 2026-11-28 | Wrong benchmark answers | Kept in the strict (headline) score; a second "audited" score leaves out the 5 the data proves wrong | `eval/gold_audit.py` shows each error from the database itself; dropping them from the headline would look like cherry-picking |
+| 2026-11-28 | Row limit when `max_rows` is not given | Honour the query's own top-level `LIMIT`, still capped at `max_rows_cap` | A model (or person) who writes `LIMIT 500` expects 500 rows; silently returning 100 cost correct answers. The cap is unchanged, so the safety bound is the same |
+| 2026-11-28 | Holdout use | One untouched run (80%, earlier settings) plus one labelled second look (85%); not re-run with the final settings | Holdout failures were read while diagnosing, so further holdout runs would be tuning on it; a fresh held-back set is in `docs/PHASE_2.md` |
+| 2026-11-28 | Repeat runs | Practice-set results are the average of 3 runs with their range | The same settings moved by up to 3 of 26 questions between runs |
 
 ## Open questions for the owner
 

@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 from safedb import __version__, audit, db, executor
 from safedb.config import AppConfig, Settings, load_config
-from safedb.tool_descriptions import TOOL_DESCRIPTIONS
+from safedb.tool_descriptions import tool_descriptions
 
 # --- Tool output models ------------------------------------------------------
 
@@ -73,6 +73,30 @@ ANALYST_PROMPT = (
     "- If the question is ambiguous, ask one clarifying question instead of guessing.\n"
     "- Never attempt to change data; these tools are read-only."
 )
+
+# Opt-in prompt variants, selected with ANALYST_PROMPT=<name> so an eval experiment can compare
+# them against the baseline wording without touching it.
+ANSWER_SHAPE_RULES = (
+    "\n- Return only the columns the question asks for; do not add counts, sort keys or other"
+    " helper columns you used to find the answer.\n"
+    "- When the question asks for the single highest, lowest, most or least item, return one row"
+    " (LIMIT 1) and mention any ties in your answer instead of returning extra rows."
+)
+FINAL_QUERY_RULE = (
+    "\n- Before you reply, run one final query that returns exactly your answer (only the"
+    " asked-for columns and rows), so the result shown with your reply matches what you say."
+)
+ANALYST_PROMPTS = {
+    "baseline": ANALYST_PROMPT,
+    "answer_shape": ANALYST_PROMPT + ANSWER_SHAPE_RULES,
+    "final_query": ANALYST_PROMPT + ANSWER_SHAPE_RULES + FINAL_QUERY_RULE,
+}
+
+
+def analyst_prompt(database: str, variant: str | None = None) -> str:
+    """The analyst system prompt for ``database``, in the configured variant."""
+    name = variant or Settings().analyst_prompt
+    return ANALYST_PROMPTS[name].format(database=database)
 
 
 def _clamp_sample_rows(value: int | None, default: int) -> int:
@@ -131,9 +155,10 @@ def build_server(config: AppConfig) -> MCPServer:
     """Build the MCP server bound to a given config."""
     audit.init_db(config.audit_db)
     hints_enabled = Settings().hints == "on"
+    descriptions = tool_descriptions()
     mcp = MCPServer("safe-db-mcp", version=__version__)
 
-    @mcp.tool(name="list_databases", description=TOOL_DESCRIPTIONS["list_databases"])
+    @mcp.tool(name="list_databases", description=descriptions["list_databases"])
     def list_databases() -> DatabasesList:
         with _audit_call(config, "list_databases"):
             infos: list[DatabaseInfo] = []
@@ -148,7 +173,7 @@ def build_server(config: AppConfig) -> MCPServer:
                 )
             return DatabasesList(databases=infos)
 
-    @mcp.tool(name="describe_schema", description=TOOL_DESCRIPTIONS["describe_schema"])
+    @mcp.tool(name="describe_schema", description=descriptions["describe_schema"])
     def describe_schema(
         database: str, table: str | None = None, sample_rows: int | None = None
     ) -> SchemaResult:
@@ -180,7 +205,7 @@ def build_server(config: AppConfig) -> MCPServer:
                 conn.close()
             return SchemaResult(database=database, tables=tables)
 
-    @mcp.tool(name="run_query", description=TOOL_DESCRIPTIONS["run_query"])
+    @mcp.tool(name="run_query", description=descriptions["run_query"])
     def run_query(database: str, sql: str, max_rows: int | None = None) -> executor.QueryResult:
         with _audit_call(config, "run_query", database=database, sql=sql) as rec:
             try:
@@ -194,12 +219,12 @@ def build_server(config: AppConfig) -> MCPServer:
                 )
             else:
                 limits = config.limits
-                rows = limits.max_rows_default if max_rows is None else max_rows
                 result = executor.run_query(
                     entry.path,
                     sql,
-                    max_rows=rows,
+                    max_rows=max_rows,
                     max_rows_cap=limits.max_rows_cap,
+                    max_rows_default=limits.max_rows_default,
                     timeout_s=limits.timeout_s,
                     max_cell_chars=limits.max_cell_chars,
                     max_sql_chars=limits.max_sql_chars,
@@ -212,7 +237,7 @@ def build_server(config: AppConfig) -> MCPServer:
             rec["elapsed_ms"] = result.elapsed_ms
             return result
 
-    @mcp.tool(name="explain_query", description=TOOL_DESCRIPTIONS["explain_query"])
+    @mcp.tool(name="explain_query", description=descriptions["explain_query"])
     def explain_query(database: str, sql: str) -> executor.ExplainResult:
         with _audit_call(config, "explain_query", database=database, sql=sql) as rec:
             try:
@@ -243,7 +268,7 @@ def build_server(config: AppConfig) -> MCPServer:
 
     @mcp.prompt(name="analyst")
     def analyst(database: str) -> str:
-        return ANALYST_PROMPT.format(database=database)
+        return analyst_prompt(database)
 
     return mcp
 

@@ -16,7 +16,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from safedb import db, hints
-from safedb.safety import QueryRejected, validate_sql
+from safedb.safety import QueryRejected, explicit_limit, validate_sql
 
 # Authorizer action codes that a read-only query legitimately needs. Everything else is denied.
 _ALLOWED_ACTIONS = {
@@ -79,19 +79,28 @@ def run_query(
     path: str | Path,
     sql: str,
     *,
-    max_rows: int,
+    max_rows: int | None,
     max_rows_cap: int,
+    max_rows_default: int = 100,
     timeout_s: float,
     max_cell_chars: int,
     max_sql_chars: int,
     hints_enabled: bool = False,
 ) -> QueryResult:
-    """Validate and run a single read-only query, applying all runtime caps."""
+    """Validate and run a single read-only query, applying all runtime caps.
+
+    Row limit: an explicit ``max_rows`` wins; otherwise the SQL's own top-level ``LIMIT`` is
+    honoured; otherwise ``max_rows_default``. ``max_rows_cap`` always applies, so a query that
+    asks for more is truncated, never unbounded.
+    """
     try:
-        validate_sql(sql, max_sql_chars)
+        root = validate_sql(sql, max_sql_chars)
     except QueryRejected as rej:
         return QueryResult(ok=False, error_type=rej.error_type, message=rej.message)
 
+    if max_rows is None:
+        sql_limit = explicit_limit(root)
+        max_rows = max_rows_default if sql_limit is None else sql_limit
     effective_max = min(max_rows, max_rows_cap)
     deadline = time.monotonic() + timeout_s
     timed_out = False

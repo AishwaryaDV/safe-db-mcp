@@ -1,0 +1,109 @@
+{
+  "final_sql": "SELECT Record_Company, Orchestra, Year_of_Founded FROM orchestra ORDER BY Year_of_Founded DESC LIMIT 100",
+  "final_columns": [
+    "Record_Company",
+    "Orchestra",
+    "Year_of_Founded"
+  ],
+  "final_rows": [
+    [
+      "Columbia Masterworks",
+      "Columbia Symphony Orchestra",
+      2009
+    ],
+    [
+      "Philips",
+      "Royal Concertgebouw Orchestra",
+      2008
+    ],
+    [
+      "Philips Classics Records",
+      "Kirov Orchestra",
+      2008
+    ],
+    [
+      "RCA",
+      "San Francisco Symphony Orchestra",
+      2008
+    ],
+    [
+      "EMI",
+      "Orchestre de Paris",
+      2007
+    ],
+    [
+      "Koch Records / Naxos Records",
+      "Philharmonia Orchestra",
+      2006
+    ],
+    [
+      "Decca Records",
+      "Montreal Symphony Orchestra",
+      2004
+    ],
+    [
+      "Mercury Records",
+      "London Symphony Orchestra",
+      2003
+    ],
+    [
+      "Deutsche Grammophon",
+      "Chicago Symphony Orchestra",
+      2003
+    ],
+    [
+      "Kultur",
+      "Royal Danish Orchestra",
+      2002
+    ],
+    [
+      "Decca Records",
+      "Detroit Symphony Orchestra",
+      2002
+    ],
+    [
+      "Delos Records",
+      "Seattle Symphony Orchestra",
+      2002
+    ]
+  ],
+  "answer": "These are the record companies of all 12 orchestras, ordered from the most recently founded orchestra to the earliest:\n\n| Record company | Orchestra | Year founded |\n|---|---|---|\n| Columbia Masterworks | Columbia Symphony Orchestra | 2009 |\n| Philips | Royal Concertgebouw Orchestra | 2008 |\n| Philips Classics Records | Kirov Orchestra | 2008 |\n| RCA | San Francisco Symphony Orchestra | 2008 |\n| EMI | Orchestre de Paris | 2007 |\n| Koch Records / Naxos Records | Philharmonia Orchestra | 2006 |\n| Decca Records | Montreal Symphony Orchestra | 2004 |\n| Mercury Records | London Symphony Orchestra | 2003 |\n| Deutsche Grammophon | Chicago Symphony Orchestra | 2003 |\n| Kultur | Royal Danish Orchestra | 2002 |\n| Decca Records | Detroit Symphony Orchestra | 2002 |\n| Delos Records | Seattle Symphony Orchestra | 2002 |\n\n**Assumptions and notes**\n- \"Year founded\" means the orchestra's founding year (`Year_of_Founded` in the `orchestra` table), not the record company's.\n- I kept one row per orchestra, so Decca Records appears twice.\n- Orchestras founded in the same year are in no particular order.\n- \"Philips\" and \"Philips Classics Records\" are stored as separate names, so I left them as they are.\n- The founding years are as stored in the database. They don't appear to match these orchestras' real-world histories, so check them before relying on them outside this dataset.\n\nQuery used:\n```sql\nSELECT Record_Company, Orchestra, Year_of_Founded\nFROM orchestra\nORDER BY Year_of_Founded DESC\nLIMIT 100;\n```",
+  "steps": [
+    {
+      "tool": "ToolSearch",
+      "args": {
+        "query": "select:mcp__safedb__describe_schema,mcp__safedb__run_query,mcp__safedb__list_databases"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "orchestra"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "orchestra",
+        "sql": "SELECT Record_Company, Orchestra, Year_of_Founded FROM orchestra ORDER BY Year_of_Founded DESC LIMIT 100",
+        "max_rows": 100
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 3,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 107123,
+  "tokens_out": 1035,
+  "latency_ms": 10629,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

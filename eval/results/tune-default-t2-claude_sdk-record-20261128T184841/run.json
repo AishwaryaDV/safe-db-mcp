@@ -1,0 +1,43 @@
+{
+  "run_id": "tune-default-t2-claude_sdk-record-20261128T184841",
+  "split": "tune",
+  "experiment": "default",
+  "trial": 2,
+  "mode": "record",
+  "seed": 42,
+  "git_sha": "8fcc744b28a4a7b41f0365d7fd3d934bbaf87c8b",
+  "tool_descriptions_hash": "072a401d42b878b301114291dbd990f41d3a767b54ba6cc01580a691fe7b0902",
+  "settings": {
+    "analyst_prompt": "final_query",
+    "hints": "on",
+    "tool_descriptions": "v3",
+    "server_config": "eval/eval_config.yaml",
+    "trial": 2
+  },
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "date": "2026-11-28T18:53:27.259061+00:00",
+  "metrics": {
+    "questions": 30,
+    "scored": 26,
+    "excluded_unscorable": 4,
+    "execution_accuracy": 0.6538,
+    "audited_scored": 23,
+    "audited_execution_accuracy": 0.7391,
+    "first_try_valid_rate": 1.0,
+    "recovery_rate": 0.0,
+    "blocked_query_rate": 0.0,
+    "tool_calls_mean": 3.57,
+    "tool_calls_p95": 5.0,
+    "latency_ms_mean": 9510.8,
+    "latency_ms_p95": 12895.1,
+    "tokens_in_mean": 121705.3,
+    "tokens_out_mean": 721.9,
+    "accuracy_by_difficulty": {
+      "easy": 0.875,
+      "extra": 0.4286,
+      "hard": 0.6667,
+      "medium": 0.625
+    }
+  }
+}

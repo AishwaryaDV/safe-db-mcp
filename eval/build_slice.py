@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import re
 import shutil
@@ -129,21 +130,30 @@ def _ensure_db(name: str) -> Path:
     return dest
 
 
+def _relative_to_eval(path: str) -> str:
+    """``path`` (absolute) rewritten relative to ``eval/``, where the eval config lives.
+
+    ``load_config`` resolves paths against the config file's directory, so the generated
+    config must hold paths relative to ``eval/``; keeping them relative keeps it portable.
+    """
+    return os.path.relpath(path, EVAL_CONFIG.parent)
+
+
 def _write_eval_config(dbs_used: list[str]) -> None:
     base = load_config(REPO_ROOT / "config.yaml")
-    databases = [d.model_dump() for d in base.databases]
+    databases = [{**d.model_dump(), "path": _relative_to_eval(d.path)} for d in base.databases]
     for name in dbs_used:
         databases.append(
             {
                 "name": name,
-                "path": f"data/spider/database/{name}/{name}.sqlite",
+                "path": f"../data/spider/database/{name}/{name}.sqlite",
                 "description": f"Spider benchmark database: {name}",
             }
         )
     data = {
         "databases": databases,
         "limits": base.limits.model_dump(),
-        "audit_db": base.audit_db,
+        "audit_db": _relative_to_eval(base.audit_db),
     }
     EVAL_CONFIG.write_text(yaml.safe_dump(data, sort_keys=False))
 

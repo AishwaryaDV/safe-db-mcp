@@ -1,0 +1,56 @@
+{
+  "final_sql": "SELECT cl.Language FROM countrylanguage cl JOIN country c ON c.Code = cl.CountryCode WHERE c.Continent = 'Asia' GROUP BY cl.Language ORDER BY COUNT(DISTINCT cl.CountryCode) DESC LIMIT 1",
+  "final_columns": [
+    "Language"
+  ],
+  "final_rows": [
+    [
+      "Arabic"
+    ]
+  ],
+  "answer": "**Arabic** is the language used in the largest number of Asian countries: 15 of them, and it is official in 12. There is no tie; Chinese is next with 10.\n\nAssumptions:\n- \"Used by\" means the language is listed for the country at all, whether or not it is official. If you count only official languages, Arabic still leads among the top five languages by overall use, but I didn't run a separate ranking of every official language.\n- \"Asian nations\" means entries in the `world_1` database whose continent is `Asia`, which may include territories as well as sovereign states.\n- The count is of countries, not of speakers.",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "world_1"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "world_1",
+        "sql": "SELECT cl.Language, COUNT(DISTINCT cl.CountryCode) AS n, SUM(cl.IsOfficial = 'T') AS n_official FROM countrylanguage cl JOIN country c ON c.Code = cl.CountryCode WHERE c.Continent = 'Asia' GROUP BY cl.Language ORDER BY n DESC LIMIT 5"
+      },
+      "ok": true,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "world_1",
+        "sql": "SELECT cl.Language FROM countrylanguage cl JOIN country c ON c.Code = cl.CountryCode WHERE c.Continent = 'Asia' GROUP BY cl.Language ORDER BY COUNT(DISTINCT cl.CountryCode) DESC LIMIT 1"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 4,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 135200,
+  "tokens_out": 733,
+  "latency_ms": 10132,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

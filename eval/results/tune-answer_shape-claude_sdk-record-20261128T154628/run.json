@@ -1,0 +1,42 @@
+{
+  "run_id": "tune-answer_shape-claude_sdk-record-20261128T154628",
+  "split": "tune",
+  "experiment": "answer_shape",
+  "mode": "record",
+  "seed": 42,
+  "git_sha": "82d00dce8972c48a415be8e90b76b469dee32b48",
+  "tool_descriptions_hash": "484997fac5c3404cd112aa798ba2e72ff2d84c9d1d937a66385d6bb196541dcc",
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "date": "2026-11-28T15:50:49.768298+00:00",
+  "metrics": {
+    "questions": 30,
+    "scored": 26,
+    "excluded_unscorable": 4,
+    "execution_accuracy": 0.4615,
+    "audited_scored": 23,
+    "audited_execution_accuracy": 0.5217,
+    "first_try_valid_rate": 1.0,
+    "recovery_rate": 0.0,
+    "blocked_query_rate": 0.0,
+    "tool_calls_mean": 3.13,
+    "tool_calls_p95": 4.0,
+    "latency_ms_mean": 9214.0,
+    "latency_ms_p95": 13334.5,
+    "tokens_in_mean": 8.2,
+    "tokens_out_mean": 699.7,
+    "accuracy_by_difficulty": {
+      "easy": 0.875,
+      "extra": 0.2857,
+      "hard": 0.0,
+      "medium": 0.375
+    }
+  },
+  "settings": {
+    "analyst_prompt": "answer_shape",
+    "hints": "on",
+    "server_config": "eval/eval_config.yaml",
+    "trial": 1,
+    "tool_descriptions": "v1"
+  }
+}

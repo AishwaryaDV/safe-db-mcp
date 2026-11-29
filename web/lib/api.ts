@@ -19,6 +19,8 @@ export type RunMeta = {
   run_id: string;
   split: string | null;
   experiment: string | null;
+  trial: number;
+  tool_descriptions: string;
   model: string | null;
   date: string | null;
   metrics: Record<string, number> | null;

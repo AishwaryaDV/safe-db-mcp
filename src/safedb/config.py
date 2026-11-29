@@ -60,12 +60,36 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     daily_llm_budget: int = 200
     hints: Literal["on", "off"] = "on"
+    # Analyst prompt wording. final_query won the tune experiments (README "What it got wrong").
+    analyst_prompt: Literal["baseline", "answer_shape", "final_query"] = "final_query"
+    # Model-facing tool wording; see tool_descriptions.py for what changed in each version.
+    tool_descriptions: Literal["v1", "v2", "v3"] = "v3"
     allowed_origins: str = ""  # comma-separated CORS origins (empty = deny cross-origin)
     trusted_proxies: str = "127.0.0.1,::1"  # peers whose X-Forwarded-For we trust (nginx host)
+    # Public /api/ask caps. Keep the global cap below daily_llm_budget.
+    visitor_daily_cap: int = Field(default=10, ge=0)  # questions per visitor (hashed IP) per day
+    global_daily_cap: int = Field(default=150, ge=0)  # questions per day across all visitors
+    max_question_chars: int = Field(default=2000, ge=1)  # longer questions are rejected
+
+
+def _resolve(value: str, base: Path) -> str:
+    """An absolute path for ``value``, read relative to ``base`` when it is relative."""
+    p = Path(value).expanduser()
+    return str(p if p.is_absolute() else (base / p).resolve())
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:
-    """Load and validate config.yaml from ``path``."""
-    text = Path(path).read_text(encoding="utf-8")
-    data = yaml.safe_load(text) or {}
-    return AppConfig(**data)
+    """Load and validate config.yaml from ``path``.
+
+    Relative database paths and ``audit_db`` are resolved against the config file's own
+    directory, not the process's working directory, so an MCP client (Claude Desktop, Cursor)
+    that starts the server from elsewhere still finds the files.
+    """
+    config_file = Path(path).expanduser().resolve()
+    data = yaml.safe_load(config_file.read_text(encoding="utf-8")) or {}
+    config = AppConfig(**data)
+    base = config_file.parent
+    for db in config.databases:
+        db.path = _resolve(db.path, base)
+    config.audit_db = _resolve(config.audit_db, base)
+    return config

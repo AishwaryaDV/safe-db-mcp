@@ -1,5 +1,7 @@
 # Experiment 2: error hints off (HINTS=off) so run_query failures return message only.
+# Runs with the original prompt, as recorded, so it compares against baseline.
 name: no_hints
 server_config: eval/eval_config.yaml
 env:
   HINTS: "off"
+  ANALYST_PROMPT: "baseline"

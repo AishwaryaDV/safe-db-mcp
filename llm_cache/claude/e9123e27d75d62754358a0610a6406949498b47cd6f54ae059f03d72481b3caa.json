@@ -1,0 +1,56 @@
+{
+  "final_sql": "SELECT s.Name FROM shop s WHERE NOT EXISTS (SELECT 1 FROM hiring h WHERE h.Shop_ID = s.Shop_ID) ORDER BY s.Shop_ID LIMIT 50",
+  "final_columns": [
+    "Name"
+  ],
+  "final_rows": [
+    [
+      "FC Honka"
+    ],
+    [
+      "KuPS"
+    ],
+    [
+      "IFK Mariehamn"
+    ]
+  ],
+  "answer": "Three shops have not hired any employee:\n\n- FC Honka\n- KuPS\n- IFK Mariehamn\n\nI took \"do not hire any employee\" to mean shops with no record at all in the `hiring` table, whatever the start year or full-time status.\n\nQuery used:\n\n```sql\nSELECT s.Name\nFROM shop s\nWHERE NOT EXISTS (SELECT 1 FROM hiring h WHERE h.Shop_ID = s.Shop_ID)\nORDER BY s.Shop_ID\nLIMIT 50\n```",
+  "steps": [
+    {
+      "tool": "ToolSearch",
+      "args": {
+        "query": "select:mcp__safedb__describe_schema,mcp__safedb__run_query"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "employee_hire_evaluation"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "employee_hire_evaluation",
+        "sql": "SELECT s.Name FROM shop s WHERE NOT EXISTS (SELECT 1 FROM hiring h WHERE h.Shop_ID = s.Shop_ID) ORDER BY s.Shop_ID LIMIT 50",
+        "max_rows": 50
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 3,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 106610,
+  "tokens_out": 516,
+  "latency_ms": 7803,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

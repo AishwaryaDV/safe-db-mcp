@@ -30,10 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 RESULTS_DIR = REPO_ROOT / "eval" / "results"
 SLICE_PATH = REPO_ROOT / "eval" / "questions" / "slice.jsonl"
 
-PER_VISITOR_DAILY = 10
-GLOBAL_DAILY = 150  # below the LLM daily budget
 MAX_BODY_BYTES = 16 * 1024  # reject oversized request bodies before reading them
-MAX_QUESTION_CHARS = 2000  # a user question is short; cap it before it reaches the model
 API_REQUESTS_RETENTION_DAYS = 2  # rate-limit rows only matter for "today"; prune the rest
 _RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # run_ids are safe slugs; reject anything path-like
 
@@ -125,6 +122,13 @@ def create_app(
             "back to Gemini. Read-only pages (eval, audit) still work. Set the key in .env.",
             settings.llm_backend,
         )
+    if settings.global_daily_cap > settings.daily_llm_budget:
+        logger.warning(
+            "GLOBAL_DAILY_CAP (%d) is above DAILY_LLM_BUDGET (%d); the LLM budget will refuse "
+            "live calls before the API cap is reached.",
+            settings.global_daily_cap,
+            settings.daily_llm_budget,
+        )
     gold = {}
     if slice_path.exists():
         gold = {
@@ -174,7 +178,14 @@ def create_app(
             meta = json.loads(path.read_text())
             runs.append(
                 {k: meta.get(k) for k in ("run_id", "split", "experiment", "model", "date")}
-                | {"metrics": meta.get("metrics")}
+                | {
+                    "trial": meta.get("trial", 1),
+                    # runs recorded before tool descriptions were versioned used v1
+                    "tool_descriptions": (meta.get("settings") or {}).get(
+                        "tool_descriptions", "v1"
+                    ),
+                    "metrics": meta.get("metrics"),
+                }
             )
         runs.sort(key=lambda m: m.get("date") or "", reverse=True)
         return {"runs": runs}
@@ -227,7 +238,7 @@ def create_app(
             (total,) = conn.execute(
                 "SELECT COUNT(*) FROM api_requests WHERE substr(ts,1,10)=?", [today]
             ).fetchone()
-            if visitor >= PER_VISITOR_DAILY or total >= GLOBAL_DAILY:
+            if visitor >= settings.visitor_daily_cap or total >= settings.global_daily_cap:
                 conn.execute("ROLLBACK")
                 return False
             conn.execute(
@@ -258,9 +269,9 @@ def create_app(
         question = (body.get("question") or "").strip()
         if not question:
             return JSONResponse({"error": "question is required"}, status_code=400)
-        if len(question) > MAX_QUESTION_CHARS:
+        if len(question) > settings.max_question_chars:
             return JSONResponse(
-                {"error": f"question too long (max {MAX_QUESTION_CHARS} characters)"},
+                {"error": f"question too long (max {settings.max_question_chars} characters)"},
                 status_code=400,
             )
 
@@ -360,9 +371,7 @@ async def _run_agent(database, question, config_path, settings, on_step=None):
     from safedb.llm_client import LLMClient
 
     llm = LLMClient(settings, db_path=load_config(config_path).audit_db)
-    return await answer_question(
-        llm, database, question, config_path=config_path, on_step=on_step
-    )
+    return await answer_question(llm, database, question, config_path=config_path, on_step=on_step)
 
 
 app = create_app()

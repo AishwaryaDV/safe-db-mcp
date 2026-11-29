@@ -1,11 +1,11 @@
 id,score,note
-a01,,
-a02,,
-a03,,
-a04,,
-a05,,
-a06,,
-a07,,
-a08,,
-a09,,
-a10,,
+a01,good,"asked: top by total spend, purchases or tracks bought"
+a02,good,stated assumption: best-selling = units sold
+a03,good,"asked: tracks sold, revenue or playlist appearances"
+a04,good,"stated assumption: longest = playing time, top 10"
+a05,good,asked: top customers' locations or countries by revenue
+a06,good,stated assumption: album price = sum of its tracks' prices
+a07,good,"asked: revenue, invoices or customers per employee"
+a08,good,asked how many or what range; noted data ends in 2013
+a09,good,"asked: genres, artists, albums or tracks; stated units bought"
+a10,good,"asked: tracks, playing time or sales"

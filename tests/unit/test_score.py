@@ -18,7 +18,7 @@ from eval.score import compute_metrics, find_leak, result_matches
         ([], [], False, True),  # 8 both empty
         ([], [[1]], False, False),  # 9 empty vs non-empty
         ([[1], [1]], [[1]], False, False),  # 10 multiset: duplicate counts matter
-        ([["a", "b"]], [["b", "a"]], False, False),  # 11 column order within a row matters
+        ([["a", "b"]], [["b", "a"]], False, True),  # 11 column order ignored (Spider test-suite)
         ([[1], [2]], [[1], [2]], True, True),  # 12 order matters, same order
     ],
 )
@@ -72,3 +72,71 @@ def test_compute_metrics():
     assert m["recovery_rate"] == round(1 / 2, 4)  # 2 failed first, 1 recovered
     assert m["accuracy_by_difficulty"]["easy"] == 1.0
     assert m["accuracy_by_difficulty"]["hard"] == 0.5
+
+
+@pytest.mark.unit
+def test_columns_in_a_different_order_match():
+    # e.g. q050: the model returned first_name, country_code; gold is country_code, first_name
+    assert result_matches([["Julia", "USA"]], [["USA", "Julia"]], order_matters=True)
+    assert result_matches([[1, "a"], [2, "b"]], [["b", 2], ["a", 1]], order_matters=False)
+
+
+@pytest.mark.unit
+def test_column_permutation_must_keep_rows_together():
+    # swapping columns independently per row is not allowed: rows must stay intact
+    assert not result_matches([[1, "b"], [2, "a"]], [["a", 1], ["b", 2]], order_matters=False)
+
+
+@pytest.mark.unit
+def test_different_column_count_never_matches():
+    assert not result_matches([["Julia"]], [["USA", "Julia"]], order_matters=False)
+    assert not result_matches([[7, "F", 3]], [[7, "F", 3, 7]], order_matters=False)
+
+
+@pytest.mark.unit
+def test_column_order_with_row_order_respected():
+    gold = [["x", 1], ["y", 2]]
+    assert result_matches([[1, "x"], [2, "y"]], gold, order_matters=True)
+    assert not result_matches([[2, "y"], [1, "x"]], gold, order_matters=True)
+
+
+@pytest.mark.unit
+def test_duplicate_columns_are_handled():
+    # gold repeats a column (Spider q012 returns student_id twice)
+    gold = [[7, "Frida", 3, 7]]
+    assert result_matches([[7, 7, "Frida", 3]], gold, order_matters=False)
+    assert not result_matches([[6, 6, "Frida", 3]], gold, order_matters=False)
+
+
+@pytest.mark.unit
+def test_rescore_recomputes_match_from_stored_rows():
+    from eval.score import rescore
+
+    gold = {"q1": {"gold_result": [["USA", "Julia"]], "order_matters": False}}
+    record = {"id": "q1", "final_rows": [["Julia", "USA"]], "match": False, "first_try_valid": True}
+    (out,) = rescore([record], gold)
+    assert out["match"] is True and out["recovered"] is False
+
+
+@pytest.mark.unit
+def test_audited_accuracy_leaves_out_disputed_gold_only():
+    def rec(qid, match):
+        return {
+            "id": qid,
+            "match": match,
+            "scorable": True,
+            "first_try_valid": True,
+            "steps": [],
+            "blocked_count": 0,
+            "tool_calls": 1,
+            "latency_ms": 1,
+            "tokens_in": 1,
+            "tokens_out": 1,
+        }
+
+    records = [rec("q1", True), rec("q2", False), rec("q3", False), rec("q4", True)]
+    m = compute_metrics(records, disputed={"q2"})
+    assert m["execution_accuracy"] == 0.5  # strict score is unchanged
+    assert m["audited_scored"] == 3
+    assert m["audited_execution_accuracy"] == round(2 / 3, 4)
+    assert compute_metrics(records, disputed=set())["audited_execution_accuracy"] == 0.5

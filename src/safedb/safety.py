@@ -85,3 +85,16 @@ def validate_sql(sql: str, max_sql_chars: int) -> exp.Expression:
             raise QueryRejected("blocked", f"function {node.name!r} is not allowed")
 
     return root
+
+
+def explicit_limit(root: exp.Expression) -> int | None:
+    """The query's own top-level ``LIMIT``, if it is a plain non-negative integer.
+
+    Only the outermost LIMIT counts (a LIMIT inside a subquery does not bound the result), and
+    expressions such as ``LIMIT 2*3`` are ignored rather than evaluated.
+    """
+    limit = root.args.get("limit")
+    value = limit.expression if isinstance(limit, exp.Limit) else None
+    if isinstance(value, exp.Literal) and not value.is_string and value.this.isdigit():
+        return int(value.this)
+    return None

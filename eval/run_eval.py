@@ -53,10 +53,31 @@ def _load_split(split: str) -> list[dict[str, Any]]:
     return [q for q in questions if q["split"] == split]
 
 
+# Settings that change what the model sees, and the env var that sets each one. Every run records
+# their values so it can be replayed later even after a default changes.
+RECORDED_SETTINGS = {
+    "analyst_prompt": "ANALYST_PROMPT",
+    "hints": "HINTS",
+    "tool_descriptions": "TOOL_DESCRIPTIONS",
+}
+
+
+def _settings_snapshot(config_path: str, trial: int) -> dict[str, Any]:
+    current = Settings()
+    snapshot: dict[str, Any] = {k: getattr(current, k) for k in RECORDED_SETTINGS}
+    return snapshot | {"server_config": config_path, "trial": trial}
+
+
+def apply_recorded_settings(recorded: dict[str, Any]) -> None:
+    """Set the env so Settings() (and the MCP server subprocess) match a recorded run."""
+    for field, env in RECORDED_SETTINGS.items():
+        os.environ[env] = str(recorded[field])
+
+
 def _apply_experiment(experiment: str | None, config_path: str) -> tuple[str, str]:
     """Load an experiment config, apply its env overrides, return (name, server_config)."""
     if not experiment:
-        return "baseline", config_path
+        return "default", config_path
     exp = yaml.safe_load(Path(experiment).read_text())
     for key, value in (exp.get("env") or {}).items():
         os.environ[key] = str(value)  # the MCP server subprocess inherits this
@@ -71,13 +92,21 @@ async def run(
     limit: int | None = None,
     gate: bool = False,
     experiment: str | None = None,
-) -> str:
+    trial: int = 1,
+    write_baseline: bool = False,
+    name: str | None = None,
+    save: bool = True,
+) -> dict[str, Any]:
     # Imported here so unit tests that import this module don't require mcp / the Agent SDK.
     from eval.claude_runner import answer_question_claude
     from safedb.agent import answer_question
-    from safedb.server import ANALYST_PROMPT
+    from safedb.server import analyst_prompt
 
     exp_name, config_path = _apply_experiment(experiment, config_path)
+    exp_name = name or exp_name
+    if trial != 1 and Settings().llm_backend != "claude_sdk":
+        raise SystemExit("--trial is only supported on the claude_sdk backend")
+    os.environ["EVAL_TRIAL"] = str(trial)  # read by the Claude cache key
     questions = _load_split(split)
     if limit:
         questions = questions[:limit]
@@ -85,7 +114,8 @@ async def run(
     settings.llm_mode = mode
     backend = settings.llm_backend
 
-    run_id = f"{split}-{exp_name}-{backend}-{mode}-{datetime.now(UTC):%Y%m%dT%H%M%S}"
+    trial_tag = f"-t{trial}" if trial != 1 else ""
+    run_id = f"{split}-{exp_name}{trial_tag}-{backend}-{mode}-{datetime.now(UTC):%Y%m%dT%H%M%S}"
     llm = LLMClient(settings, db_path=load_config(config_path).audit_db, run_id=run_id)
 
     if mode in ("live", "record"):
@@ -105,7 +135,7 @@ async def run(
         # The model writing the same SQL or deriving the same result is it being correct, not a
         # leak, so we only inspect our authored content.
         authored = [
-            {"role": "system", "content": ANALYST_PROMPT.format(database=q["db"])},
+            {"role": "system", "content": analyst_prompt(q["db"])},
             {"role": "user", "content": q["question"]},
         ]
         reason = find_leak(authored, q["gold_sql"], q["gold_result"])
@@ -127,6 +157,9 @@ async def run(
                 "scorable": bool(q["gold_result"]),  # empty gold = unscorable (data quirk)
                 "steps": [asdict(s) for s in result.steps],
                 "final_sql": result.final_sql,
+                # the graded result itself, so a run can be re-scored later without a model
+                "final_columns": result.final_columns,
+                "final_rows": result.final_rows,
                 "match": match,
                 "first_try_valid": result.first_try_valid,
                 "recovered": result.recovered and match,
@@ -144,27 +177,44 @@ async def run(
 
     metrics = compute_metrics(records)
     out_dir = RESULTS_DIR / run_id
-    out_dir.mkdir(parents=True, exist_ok=True)
-    with (out_dir / "questions.jsonl").open("w") as f:
-        for record in records:
-            f.write(json.dumps(record) + "\n")
     run_meta = {
         "run_id": run_id,
         "split": split,
         "experiment": exp_name,
+        "trial": trial,
         "mode": mode,
         "seed": SLICE_SEED,
         "git_sha": _git_sha(),
         "tool_descriptions_hash": descriptions_hash(),
+        "settings": _settings_snapshot(config_path, trial),
         "backend": records[0]["backend"] if records else settings.llm_backend,
         "model": records[0]["model"] if records else "",
         "date": datetime.now(UTC).isoformat(),
         "metrics": metrics,
     }
-    (out_dir / "run.json").write_text(json.dumps(run_meta, indent=2))
-
-    print(f"\n{run_id}  ->  {out_dir}")
+    if save:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        with (out_dir / "questions.jsonl").open("w") as f:
+            for record in records:
+                f.write(json.dumps(record) + "\n")
+        (out_dir / "run.json").write_text(json.dumps(run_meta, indent=2))
+        print(f"\n{run_id}  ->  {out_dir}")
     print(json.dumps(metrics, indent=2))
+
+    if write_baseline:
+        baseline_meta = {
+            "split": split,
+            "experiment": exp_name,
+            "analyst_prompt": Settings().analyst_prompt,
+            "model": run_meta["model"],
+            "backend": run_meta["backend"],
+            "source_run": run_id,
+            "mode": mode,  # a replay run reproduces the recorded cache exactly
+            "execution_accuracy": metrics["execution_accuracy"],
+            "metrics": metrics,
+        }
+        BASELINE_PATH.write_text(json.dumps(baseline_meta, indent=2) + "\n")
+        print(f"wrote {BASELINE_PATH.relative_to(REPO_ROOT)}")
 
     if gate:
         baseline = json.loads(BASELINE_PATH.read_text())
@@ -178,7 +228,28 @@ async def run(
                 f"{REGRESSION_TOLERANCE} below baseline {baseline['execution_accuracy']}"
             )
         print("gate: OK")
-    return run_id
+    return run_meta
+
+
+async def replay_recorded(run_id: str) -> None:
+    """Replay a committed run with the settings it recorded; fail unless accuracy is identical."""
+    meta = json.loads((RESULTS_DIR / run_id / "run.json").read_text())
+    recorded = meta["settings"]
+    apply_recorded_settings(recorded)
+    replayed = await run(
+        meta["split"],
+        recorded["server_config"],
+        "replay",
+        force=False,
+        trial=recorded["trial"],
+        name=meta.get("experiment"),
+        save=False,
+    )
+    want = meta["metrics"]["execution_accuracy"]
+    got = replayed["metrics"]["execution_accuracy"]
+    print(f"replay {run_id}: recorded {want}, replayed {got}")
+    if got != want:
+        raise SystemExit(f"{run_id}: replayed accuracy {got} differs from recorded {want}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -192,9 +263,33 @@ def main(argv: list[str] | None = None) -> int:
         "--gate", action="store_true", help="fail on >3pt accuracy drop vs baseline"
     )
     parser.add_argument("--experiment", help="path to an eval/configs/*.yaml experiment")
+    parser.add_argument(
+        "--trial", type=int, default=1, help="repeat number, to measure run-to-run variance"
+    )
+    parser.add_argument(
+        "--replay-run", help="replay a committed run (eval/results/<id>) with its own settings"
+    )
+    parser.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="save this run's metrics as eval/baseline.json (the CI gate's reference)",
+    )
     args = parser.parse_args(argv)
+    if args.replay_run:
+        asyncio.run(replay_recorded(args.replay_run))
+        return 0
     asyncio.run(
-        run(args.split, args.config, args.mode, args.force, args.limit, args.gate, args.experiment)
+        run(
+            args.split,
+            args.config,
+            args.mode,
+            args.force,
+            args.limit,
+            args.gate,
+            args.experiment,
+            args.trial,
+            args.write_baseline,
+        )
     )
     return 0
 

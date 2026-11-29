@@ -66,3 +66,21 @@ def test_sample_rows_and_truncation(sample_db):
     long_rows = db.sample_rows(conn, "album", 1, cell_limit=5)
     assert long_rows[0][1] == "Let T…"  # "Let There Be Rock" cut to 5 chars + ellipsis
     conn.close()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "sql, expected",
+    [
+        ("SELECT 1 LIMIT 500", 500),
+        ("SELECT 1 UNION SELECT 2 LIMIT 7", 7),
+        ("SELECT 1 LIMIT 10 OFFSET 400", 10),
+        ("SELECT * FROM (SELECT 1 LIMIT 3)", None),  # inner limit only
+        ("SELECT 1 LIMIT 2*3", None),  # expressions are not evaluated
+        ("SELECT 1", None),
+    ],
+)
+def test_explicit_limit(sql, expected):
+    from safedb.safety import explicit_limit, validate_sql
+
+    assert explicit_limit(validate_sql(sql, 4000)) == expected

@@ -1,4 +1,7 @@
-# Baseline experiment: 3 sample rows in describe_schema, hints on.
+# Baseline experiment: the original analyst prompt, 3 sample rows in describe_schema, hints on.
+# Pinned to the original prompt so the recorded baseline runs keep replaying after the default
+# changed to final_query.
 name: baseline
 server_config: eval/eval_config.yaml
-env: {}
+env:
+  ANALYST_PROMPT: "baseline"

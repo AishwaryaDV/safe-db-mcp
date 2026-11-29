@@ -1,0 +1,49 @@
+{
+  "final_sql": "SELECT s.Fname, s.Age FROM Student s WHERE s.StuID IN (SELECT h.StuID FROM Has_Pet h JOIN Pets p ON p.PetID = h.PetID WHERE LOWER(p.PetType) = 'dog') AND s.StuID NOT IN (SELECT h.StuID FROM Has_Pet h JOIN Pets p ON p.PetID = h.PetID WHERE LOWER(p.PetType) = 'cat' AND h.StuID IS NOT NULL) LIMIT 100",
+  "final_columns": [
+    "Fname",
+    "Age"
+  ],
+  "final_rows": [
+    [
+      "Tracy",
+      19
+    ]
+  ],
+  "answer": "One student has a dog but no cat:\n\n| Fname | Age |\n|---|---|\n| Tracy | 19 |\n\n**Assumptions:**\n- \"Dog\" and \"cat\" mean the `PetType` values `dog` and `cat`, matched regardless of capitalisation.\n- \"Do not have a cat\" excludes any student with at least one cat, even if they also have a dog. The check is by student ID, so students who share a first name aren't confused with each other.\n\nThe table above is the full result of the final query, which returned only first name and age (limit 100 rows, not truncated).",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "pets_1"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "pets_1",
+        "sql": "SELECT s.Fname, s.Age FROM Student s WHERE s.StuID IN (SELECT h.StuID FROM Has_Pet h JOIN Pets p ON p.PetID = h.PetID WHERE LOWER(p.PetType) = 'dog') AND s.StuID NOT IN (SELECT h.StuID FROM Has_Pet h JOIN Pets p ON p.PetID = h.PetID WHERE LOWER(p.PetType) = 'cat' AND h.StuID IS NOT NULL) LIMIT 100"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 3,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 106107,
+  "tokens_out": 651,
+  "latency_ms": 8725,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "q001",
+    "problem": "transcript_date is text, so avg() keeps only the leading year",
+    "gold_reads": 1989.9333333333334,
+    "data_says": "1990-06-11 09:19:25"
+  },
+  {
+    "id": "q014",
+    "problem": "airport codes are stored with a leading space, so the exact-match join finds nothing",
+    "gold_reads": 0,
+    "data_says": 21
+  },
+  {
+    "id": "q034",
+    "problem": "airport codes are stored with a leading space, so the exact match finds nothing",
+    "gold_reads": 0,
+    "data_says": 11
+  },
+  {
+    "id": "q026",
+    "problem": "Horsepower is text, so the gold sorts it alphabetically ('100' before '46')",
+    "gold_reads": "100",
+    "data_says": "46"
+  },
+  {
+    "id": "q031",
+    "problem": "Horsepower is text with 'null' values, so the gold's largest horsepower is 'null'",
+    "gold_reads": "null",
+    "data_says": "230"
+  }
+]

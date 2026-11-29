@@ -22,7 +22,7 @@ from typing import Any
 
 from safedb.agent import AgentResult, Step
 from safedb.llm_client import CacheMiss
-from safedb.server import ANALYST_PROMPT
+from safedb.server import analyst_prompt
 
 MCP_SERVER_NAME = "safedb"
 TOOL_PREFIX = f"mcp__{MCP_SERVER_NAME}__"
@@ -86,7 +86,12 @@ def build_result_from_blocks(
                     result.final_rows = content.get("rows")
 
     if usage:
-        result.tokens_in = usage.get("input_tokens") or 0
+        # The Agent SDK reports prompt-cache reads and writes separately from fresh input;
+        # count all three, or "input tokens" shows only the few uncached tokens per turn.
+        result.tokens_in = sum(
+            usage.get(k) or 0
+            for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+        )
         result.tokens_out = usage.get("output_tokens") or 0
     if result.final_sql is None:
         result.reason = "no_successful_query"
@@ -100,8 +105,31 @@ def build_result_from_blocks(
 CACHE_DIR = Path("llm_cache") / "claude"
 
 
-def _cache_key(db: str, question: str, model: str, system_prompt: str) -> str:
-    payload = f"{model}\x00{db}\x00{question}\x00{system_prompt}"
+def server_fingerprint(config_path: str) -> str:
+    """Hash of every server-side setting that changes what the model sees.
+
+    The Agent SDK runs the whole tool loop itself, so the cache cannot key on the tool results
+    the way the per-turn client does. Without this, an experiment that only changes the server
+    (sample rows, hints, tool wording) would replay the baseline's cached answers.
+    """
+    from safedb.config import Settings, load_config
+    from safedb.tool_descriptions import descriptions_hash
+
+    payload = {
+        "tool_descriptions": descriptions_hash(),
+        "limits": load_config(config_path).limits.model_dump(),
+        "hints": Settings().hints,
+    }
+    # Repeat trials (run_eval --trial N) need their own cache entries to measure run-to-run
+    # variance. Trial 1 adds nothing, so existing recorded keys stay valid.
+    trial = int(os.environ.get("EVAL_TRIAL", "1"))
+    if trial != 1:
+        payload["trial"] = trial
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def _cache_key(db: str, question: str, model: str, system_prompt: str, fingerprint: str) -> str:
+    payload = f"{model}\x00{db}\x00{question}\x00{system_prompt}\x00{fingerprint}"
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -190,8 +218,8 @@ async def answer_question_claude(
     ``fallback`` (off for the eval baseline, on in production) degrades to the Gemini per-turn
     path if the Claude SDK errors, so the live site answers instead of erroring.
     """
-    system_prompt = ANALYST_PROMPT.format(database=db)
-    key = _cache_key(db, question, model, system_prompt)
+    system_prompt = analyst_prompt(db)
+    key = _cache_key(db, question, model, system_prompt, server_fingerprint(config_path))
 
     if mode == "replay":
         cached = _read_cache(key)

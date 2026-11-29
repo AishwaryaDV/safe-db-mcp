@@ -1,0 +1,7 @@
+# Experiment 4: answer_shape rules plus "end with one query that returns exactly your answer".
+# The harness grades the last successful run_query; answer_shape showed the model often answers
+# correctly in prose after an exploratory final query.
+name: final_query
+server_config: eval/eval_config.yaml
+env:
+  ANALYST_PROMPT: "final_query"

@@ -54,8 +54,10 @@ def client(tmp_path, monkeypatch):
         json.dumps({"id": "q001", "gold_sql": "SELECT 1", "gold_result": [[1]]}) + "\n"
     )
 
-    app = api.create_app(str(config_path), results_dir=results, slice_path=slice_path)
-    return TestClient(app), monkeypatch
+    args = (str(config_path), results, slice_path)
+    tc = TestClient(api.create_app(*args))
+    tc.create_args = args  # lets a test rebuild the app after changing env-driven Settings
+    return tc, monkeypatch
 
 
 def test_health(client):
@@ -98,6 +100,8 @@ def test_eval_runs_and_questions(client):
     tc, _ = client
     runs = tc.get("/api/eval/runs").json()["runs"]
     assert runs[0]["run_id"] == "run1"
+    assert runs[0]["trial"] == 1  # runs recorded before --trial existed count as trial 1
+    assert runs[0]["tool_descriptions"] == "v1"  # pre-versioning runs used v1
     qs = tc.get("/api/eval/runs/run1/questions?result=mismatch").json()["questions"]
     assert len(qs) == 1 and qs[0]["id"] == "q002"
     # gold is attached for the drilldown
@@ -139,9 +143,7 @@ def test_ask_streams_and_caps(client):
 
 def _req(host, xff=None):
     headers = {"x-forwarded-for": xff} if xff else {}
-    return type(
-        "R", (), {"client": type("C", (), {"host": host})(), "headers": headers}
-    )()
+    return type("R", (), {"client": type("C", (), {"host": host})(), "headers": headers})()
 
 
 def test_client_ip_trusts_forwarded_only_from_trusted_peer():
@@ -179,12 +181,47 @@ def test_global_cap_enforced_atomically(client, monkeypatch):
         return AgentResult(answer="ok", final_sql="SELECT 1", final_rows=[[1]], steps=[])
 
     monkeypatch.setattr(api, "_run_agent", fake_agent)
-    monkeypatch.setattr(api, "GLOBAL_DAILY", 2)  # tiny global budget
+    monkeypatch.setenv("GLOBAL_DAILY_CAP", "2")  # tiny global budget, read at app start
+    tc = _rebuild(tc)
 
     assert tc.post("/api/ask", json={"question": "q1"}).status_code == 200
     assert tc.post("/api/ask", json={"question": "q2"}).status_code == 200
     capped = tc.post("/api/ask", json={"question": "q3"})  # 3rd exceeds the global cap
     assert capped.status_code == 429
+
+
+def _rebuild(tc):
+    """A fresh client on the same app inputs, so it re-reads Settings from the env."""
+    fresh = TestClient(api.create_app(*tc.create_args))
+    fresh.create_args = tc.create_args
+    return fresh
+
+
+def test_caps_come_from_settings(client, monkeypatch):
+    tc, _ = client
+
+    async def fake_agent(database, question, config_path, settings, on_step=None):
+        return AgentResult(answer="ok", final_sql="SELECT 1", final_rows=[[1]], steps=[])
+
+    monkeypatch.setattr(api, "_run_agent", fake_agent)
+    monkeypatch.setenv("VISITOR_DAILY_CAP", "1")
+    monkeypatch.setenv("MAX_QUESTION_CHARS", "5")
+    tc = _rebuild(tc)
+
+    assert tc.post("/api/ask", json={"question": "123456"}).status_code == 400  # over 5 chars
+    assert tc.post("/api/ask", json={"question": "q1"}).status_code == 200
+    assert tc.post("/api/ask", json={"question": "q2"}).status_code == 429  # visitor cap of 1
+
+
+def test_warns_when_global_cap_exceeds_llm_budget(client, monkeypatch, caplog):
+    import logging
+
+    tc, _ = client
+    monkeypatch.setenv("GLOBAL_DAILY_CAP", "500")
+    monkeypatch.setenv("DAILY_LLM_BUDGET", "200")
+    with caplog.at_level(logging.WARNING, logger="safedb.api"):
+        _rebuild(tc)
+    assert "GLOBAL_DAILY_CAP" in caplog.text
 
 
 def test_cors_denied_by_default(tmp_path, monkeypatch):

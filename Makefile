@@ -1,12 +1,14 @@
+PYTHON ?= python3
 VENV := .venv
 PY := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
 RUFF := $(VENV)/bin/ruff
 
-.PHONY: setup test eval run lint clean
+.PHONY: setup test eval eval-replay-all run lint clean
 
 setup: ## Create the virtualenv, install the package, download Chinook
-	python3 -m venv $(VENV)
+	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Python 3.11+ is required; run: make setup PYTHON=python3.11")'
+	$(PYTHON) -m venv $(VENV)
 	$(PIP) install --upgrade pip
 	$(PIP) install -e ".[dev]"
 	$(PY) scripts/download_data.py --dataset chinook
@@ -22,6 +24,15 @@ test: ## Run the test suite (everything except live_llm)
 
 eval: ## Replay the committed baseline and run the regression gate (no model, no key)
 	$(PY) -m eval.run_eval --split tune --mode replay --gate
+
+eval-replay-all: ## Replay every committed run with its own recorded settings (no model, no key)
+	@set -e; for dir in eval/results/*/; do \
+		run=$$(basename $$dir); \
+		case $$run in \
+			ambiguity-*) LLM_BACKEND=claude_sdk $(PY) -m eval.run_ambiguity --replay-run $$run ;; \
+			*) LLM_BACKEND=claude_sdk $(PY) -m eval.run_eval --replay-run $$run ;; \
+		esac; \
+	done
 
 lint: ## Ruff lint and format check
 	$(RUFF) check .

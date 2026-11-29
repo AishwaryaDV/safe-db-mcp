@@ -1,0 +1,24 @@
+{
+  "final_sql": null,
+  "final_columns": null,
+  "final_rows": null,
+  "answer": "What should \"top\" be ranked by: **number of tracks**, **total playing time**, or **sales of the tracks on each playlist**?",
+  "steps": [
+    {
+      "tool": "describe_schema",
+      "args": {},
+      "ok": null,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 1,
+  "blocked_count": 0,
+  "first_try_valid": false,
+  "recovered": false,
+  "tokens_in": 51700,
+  "tokens_out": 226,
+  "latency_ms": 5669,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": "no_successful_query"
+}

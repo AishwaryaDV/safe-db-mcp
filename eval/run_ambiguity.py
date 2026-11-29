@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -23,7 +24,7 @@ AMBIGUITY = REPO_ROOT / "eval" / "questions" / "ambiguity.jsonl"
 RESULTS_DIR = REPO_ROOT / "eval" / "results"
 
 
-async def run(config_path: str, mode: str) -> str:
+async def run(config_path: str, mode: str, save: bool = True) -> str:
     from eval.claude_runner import answer_question_claude
     from safedb.agent import answer_question
     from safedb.llm_client import LLMClient
@@ -53,9 +54,14 @@ async def run(config_path: str, mode: str) -> str:
         print(f"  {q['id']}: {q['question'][:50]}")
 
     run_id = f"ambiguity-{backend}-{mode}-{datetime.now(UTC):%Y%m%dT%H%M%S}"
+    if not save:
+        return run_id
+    from eval.run_eval import _settings_snapshot
+
     out_dir = RESULTS_DIR / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "transcripts.jsonl").write_text("\n".join(json.dumps(t) for t in transcripts) + "\n")
+    (out_dir / "settings.json").write_text(json.dumps(_settings_snapshot(config_path, 1), indent=2))
     print(f"\nsaved -> {out_dir}/transcripts.jsonl")
     print("Score each good/bad in eval/questions/ambiguity_scores.csv, then:")
     print("  python -m eval.ambiguity_report")
@@ -66,7 +72,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="eval/eval_config.yaml")
     parser.add_argument("--mode", choices=["live", "record", "replay"], default="record")
+    parser.add_argument("--replay-run", help="replay a committed ambiguity run with its settings")
     args = parser.parse_args(argv)
+    if args.replay_run:
+        from eval.run_eval import apply_recorded_settings
+
+        recorded = json.loads((RESULTS_DIR / args.replay_run / "settings.json").read_text())
+        apply_recorded_settings(recorded)
+        os.environ["EVAL_TRIAL"] = "1"
+        asyncio.run(run(recorded["server_config"], "replay", save=False))
+        print(f"replay {args.replay_run}: ok")
+        return 0
     asyncio.run(run(args.config, args.mode))
     return 0
 

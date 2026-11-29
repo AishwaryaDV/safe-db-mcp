@@ -1,0 +1,57 @@
+{
+  "final_sql": "SELECT COUNT(DISTINCT Language) AS distinct_languages FROM countrylanguage LIMIT 1",
+  "final_columns": [
+    "distinct_languages"
+  ],
+  "final_rows": [
+    [
+      457
+    ]
+  ],
+  "answer": "There are **457 distinct languages** recorded in the database.\n\nI assumed \"used around the world\" means every language listed in the `countrylanguage` table, official or not, with each name counted once however many countries use it. The figure reflects only what this dataset records, not every language spoken in the world.\n\nThe query I ran, which returns exactly this result:\n\n```sql\nSELECT COUNT(DISTINCT Language) AS distinct_languages FROM countrylanguage LIMIT 1\n```",
+  "steps": [
+    {
+      "tool": "ToolSearch",
+      "args": {
+        "query": "select:mcp__safedb__describe_schema,mcp__safedb__run_query"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "mcp__claude_ai_Claude_Docs__guide",
+      "args": {
+        "items": []
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "describe_schema",
+      "args": {
+        "database": "world_1"
+      },
+      "ok": null,
+      "error_type": null
+    },
+    {
+      "tool": "run_query",
+      "args": {
+        "database": "world_1",
+        "sql": "SELECT COUNT(DISTINCT Language) AS distinct_languages FROM countrylanguage LIMIT 1"
+      },
+      "ok": true,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 4,
+  "blocked_count": 0,
+  "first_try_valid": true,
+  "recovered": false,
+  "tokens_in": 109243,
+  "tokens_out": 471,
+  "latency_ms": 7764,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": null
+}

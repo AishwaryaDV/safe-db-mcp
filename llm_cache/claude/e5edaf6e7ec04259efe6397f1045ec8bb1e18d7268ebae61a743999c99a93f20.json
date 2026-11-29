@@ -1,0 +1,26 @@
+{
+  "final_sql": null,
+  "final_columns": null,
+  "final_rows": null,
+  "answer": "What should \"top\" mean here: **highest total spend** (sum of invoice totals, all time), or something else, such as most purchases, most tracks bought or spend within a particular period? If total spend is right, I'll show the top 10 unless you'd like a different number.",
+  "steps": [
+    {
+      "tool": "ToolSearch",
+      "args": {
+        "query": "select:mcp__safedb__describe_schema,mcp__safedb__run_query,mcp__safedb__list_databases"
+      },
+      "ok": null,
+      "error_type": null
+    }
+  ],
+  "tool_calls": 1,
+  "blocked_count": 0,
+  "first_try_valid": false,
+  "recovered": false,
+  "tokens_in": 52007,
+  "tokens_out": 267,
+  "latency_ms": 5816,
+  "backend": "claude_sdk",
+  "model": "claude-sonnet-5-5",
+  "reason": "no_successful_query"
+}

@@ -33,6 +33,9 @@ jobs:
       - name: Eval regression gate (replay from committed cache; no model, no key)
         run: python -m eval.run_eval --split tune --mode replay --gate
 
+      - name: Every committed experiment still replays (fails on any cache miss)
+        run: make eval-replay-all PY=python
+
   web:
     runs-on: ubuntu-latest
     steps:
