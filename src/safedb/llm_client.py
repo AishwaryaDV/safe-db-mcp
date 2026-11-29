@@ -67,6 +67,13 @@ class CacheMiss(RuntimeError):
     """Raised in replay mode when the response is not in the committed cache."""
 
 
+class SchemaViolation(ValueError):
+    """The model's final answer was not JSON matching the requested ``response_schema``.
+
+    Raised by ``LLMClient.generate`` so callers can retry with the error in the prompt.
+    """
+
+
 # --- Backend protocol --------------------------------------------------------
 
 
@@ -126,6 +133,9 @@ class ClaudeBackend:
         if tools:
             # Neutral tools are already {name, description, input_schema} — Anthropic's shape.
             kwargs["tools"] = tools
+        if response_schema is not None:
+            # Structured outputs: the final text block is JSON matching the schema.
+            kwargs["output_config"] = {"format": {"type": "json_schema", "schema": response_schema}}
         # Sonnet 5 / Opus 4.8 reject non-default temperature (400), so it is omitted. Thinking
         # is disabled to keep the multi-turn tool loop simple and the record run deterministic.
         kwargs["thinking"] = {"type": "disabled"}
@@ -225,10 +235,16 @@ class GeminiBackend:
 
         client = genai.Client(api_key=self._api_key) if self._api_key else genai.Client()
         system, contents = gemini_contents(messages)
+        json_output = (
+            {"response_mime_type": "application/json", "response_json_schema": response_schema}
+            if response_schema is not None
+            else {}
+        )
         config = types.GenerateContentConfig(
             system_instruction=system,
             tools=gemini_tools(tools),
             temperature=temperature,
+            **json_output,
         )
         response = None
         for attempt in range(6):
@@ -290,6 +306,26 @@ CREATE TABLE IF NOT EXISTS llm_calls (
 );
 CREATE INDEX IF NOT EXISTS llm_calls_ts ON llm_calls (ts);
 """
+
+
+def _check_schema(result: LLMResult, response_schema: dict[str, Any] | None) -> LLMResult:
+    """Enforce ``response_schema`` on a final answer (one with no tool calls).
+
+    The backends ask the model for schema-shaped JSON, but a model can still return something
+    else (an empty reply, a refusal, truncated output). Validating here means callers either get
+    JSON that matches the schema or a ``SchemaViolation`` they can retry on.
+    """
+    if response_schema is None or result.tool_calls:
+        return result
+    import jsonschema
+
+    try:
+        jsonschema.validate(json.loads(result.text or ""), response_schema)
+    except json.JSONDecodeError as exc:
+        raise SchemaViolation(f"answer is not valid JSON: {exc}") from exc
+    except jsonschema.ValidationError as exc:
+        raise SchemaViolation(f"answer does not match the schema: {exc.message}") from exc
+    return result
 
 
 class LLMClient:
@@ -431,14 +467,14 @@ class LLMClient:
                 )
             cached.cached = True
             self._log_call(cached, error=None)
-            return cached
+            return _check_schema(cached, response_schema)
 
         # a warm cache short-circuits live/record too
         cached = self._read_cache(key)
         if cached is not None:
             cached.cached = True
             self._log_call(cached, error=None)
-            return cached
+            return _check_schema(cached, response_schema)
 
         # live/record: a real model call, subject to the daily budget
         if self._calls_today() >= self.settings.daily_llm_budget:
@@ -452,7 +488,7 @@ class LLMClient:
         )
         self._write_cache(key, result)
         self._log_call(result, error=None)
-        return result
+        return _check_schema(result, response_schema)
 
     def _default_model_for(self, backend_name: str) -> str:
         return "gemini-3.5-flash" if backend_name == "gemini" else "claude-sonnet-5"
