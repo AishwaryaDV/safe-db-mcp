@@ -19,7 +19,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
-      - name: Download Chinook (needed by the integration test)
+      # Chinook is cached so CI does not call the GitHub API on every run: unauthenticated
+      # calls from shared runner IPs hit GitHub's rate limit (HTTP 403) and failed the build.
+      # Bump the key's version to force a fresh download.
+      - name: Restore cached Chinook
+        id: chinook-cache
+        uses: actions/cache@v4
+        with:
+          path: data/chinook
+          key: chinook-v1-${{ hashFiles('scripts/download_data.py') }}
+
+      - name: Download Chinook (only when not cached)
+        if: steps.chinook-cache.outputs.cache-hit != 'true'
         run: python scripts/download_data.py --dataset chinook
 
       - name: Lint
