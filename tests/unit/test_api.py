@@ -330,3 +330,9 @@ def test_eval_run_id_rejects_unsafe_ids(client):
     assert tc.get("/api/eval/runs/..%2f..%2fetc/questions").status_code == 404
     # a valid slug that simply doesn't exist still behaves normally
     assert tc.get("/api/eval/runs/nope-123").status_code == 404
+
+
+def test_only_the_servers_own_tools_are_streamed():
+    from safedb.api import SERVER_TOOLS
+
+    assert "ToolSearch" not in SERVER_TOOLS and "run_query" in SERVER_TOOLS

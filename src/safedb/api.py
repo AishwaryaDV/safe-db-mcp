@@ -24,6 +24,9 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from safedb import audit
 from safedb.config import Settings, load_config
 
+# The MCP server's own tools; anything else in a trace is an agent-runtime helper.
+SERVER_TOOLS = frozenset({"list_databases", "describe_schema", "run_query", "explain_query"})
+
 logger = logging.getLogger("safedb.api")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -307,6 +310,8 @@ def create_app(
                 queue.put_nowait(("done", None))
 
         def _step_events(step: Any):
+            if step.tool not in SERVER_TOOLS:
+                return  # the Agent SDK's own helpers (e.g. ToolSearch) are not this server's tools
             yield _sse("tool_call", {"tool": step.tool, "args": step.args})
             yield _sse(
                 "tool_result",
