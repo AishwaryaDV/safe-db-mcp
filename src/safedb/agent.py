@@ -136,8 +136,12 @@ async def answer_question(
                     result.tool_calls += 1
                     mcp_result = await session.call_tool(call.name, call.arguments)
                     content = mcp_result.structured_content or {}
-                    ok = content.get("ok")
-                    error_type = content.get("error_type")
+                    # Query tools report ok/error_type; the schema tools do not, so their status
+                    # comes from whether the call raised a tool error.
+                    ok = content["ok"] if "ok" in content else not mcp_result.is_error
+                    error_type = content.get("error_type") or (
+                        "tool_error" if mcp_result.is_error else None
+                    )
                     step = Step(tool=call.name, args=call.arguments, ok=ok, error_type=error_type)
                     result.steps.append(step)
                     if on_step is not None:
@@ -154,6 +158,11 @@ async def answer_question(
                             result.final_columns = content.get("columns")
                             result.final_rows = content.get("rows")
 
+                    if mcp_result.is_error and not content:
+                        # A tool error carries its message as text, not structured content;
+                        # without this the model got "{}" and could not correct its call.
+                        text = " ".join(getattr(c, "text", "") for c in mcp_result.content).strip()
+                        content = {"error": text or "the tool call failed"}
                     tool_results.append(
                         {
                             "type": "tool_result",

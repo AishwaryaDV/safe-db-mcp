@@ -5,10 +5,12 @@ only ever sees the neutral ``tools`` list and the neutral message shape; transla
 backend's function-calling format happens inside the backend.
 
 Backends:
-- ``claude_sdk`` — the official ``anthropic`` SDK with a zero-arg client, which resolves the
-  owner's local Claude Code / ``ant auth login`` credential automatically (no API key env var
-  needed). Default model ``claude-sonnet-5``. Sonnet 5 / Opus 4.8 reject non-default
-  ``temperature``, so the Claude backend omits it and disables thinking.
+- ``claude_sdk`` — the owner's local Claude login through the Claude Agent SDK
+  (``ClaudeLoginBackend``; the plain ``anthropic`` client cannot use a login and fails with
+  "Could not resolve authentication method"). Local development and testing only.
+- ``anthropic_api`` — the ``anthropic`` SDK with the host's own key (``ANTHROPIC_API_KEY``),
+  the deployed backend. Default model ``claude-sonnet-5``. Sonnet 5 / Opus 4.8 reject
+  non-default ``temperature``, so the Claude backend omits it and disables thinking.
 - ``gemini`` — free tier via the ``google-genai`` SDK, key in ``GEMINI_API_KEY``. Also the
   deployed backend and the claude_sdk fallback.
 
@@ -94,9 +96,8 @@ class Backend(Protocol):
 class ClaudeBackend:
     """Anthropic backend via the anthropic SDK.
 
-    With ``api_key`` it uses that key (the ``anthropic_api`` bring-your-own-key backend).
-    Without one, a zero-arg client resolves the owner's local Claude Code / ``claude login``
-    session (the ``claude_sdk`` backend, for local dev only).
+    With ``api_key`` it uses that key (the ``anthropic_api`` backend). A local Claude login is
+    handled by ``ClaudeLoginBackend`` instead: a zero-arg client cannot resolve a login.
     """
 
     name = "anthropic"
@@ -156,6 +157,146 @@ class ClaudeBackend:
             output_tokens=response.usage.output_tokens,
         )
         return ("\n".join(text_parts) if text_parts else None, tool_calls, usage)
+
+
+def _run_coroutine(coro):
+    """Run a coroutine to completion from synchronous code, even when the caller is itself
+    inside a running event loop (an async agent calling the synchronous client): then it runs on
+    a short-lived thread with its own loop, because asyncio.run() refuses a nested loop."""
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()
+
+
+class ClaudeLoginBackend:
+    """The owner's local Claude login, through the Claude Agent SDK (``pip install .[record]``).
+
+    The Agent SDK runs its own agent loop and cannot hand a tool call back to us, so each turn
+    is one SDK query with no tools: the conversation so far is written out as text, and when
+    tools are offered the reply is a structured choice between calling one (returned as a
+    ToolCall, exactly like the API backends) and the final answer (``response_schema``). Used
+    to record eval answers with the owner's login; production uses ``anthropic_api``.
+    """
+
+    name = "claude_sdk"
+    default_model = "claude-sonnet-5"
+
+    def generate(self, model, messages, tools, response_schema, temperature):
+        system, transcript = self._render(messages)
+        schema = response_schema
+        if tools:
+            schema = {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["call_tool", "answer"]},
+                    "tool_call": {
+                        "anyOf": [
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "name": {"type": "string", "enum": [t["name"] for t in tools]},
+                                    "input": {"type": "object"},
+                                },
+                                "required": ["name", "input"],
+                            },
+                            {"type": "null"},
+                        ]
+                    },
+                    "answer": {"anyOf": [response_schema or {"type": "string"}, {"type": "null"}]},
+                },
+                "required": ["action", "tool_call", "answer"],
+            }
+            listing = "\n".join(
+                f"- {t['name']}: {t['description']} Input schema: {json.dumps(t['input_schema'])}"
+                for t in tools
+            )
+            system = (
+                f"{system}\n\nTools you can call (set action to call_tool and fill tool_call; "
+                f"the result comes back in the next message):\n{listing}\n"
+                "When you are done, set action to answer and fill answer."
+            )
+        reply, usage, model_id = _run_coroutine(self._query(model, system, transcript, schema))
+        if tools and isinstance(reply, dict):
+            if reply.get("action") == "call_tool" and reply.get("tool_call"):
+                call = reply["tool_call"]
+                digest = hashlib.sha256(json.dumps(call, sort_keys=True).encode()).hexdigest()
+                return (
+                    None,
+                    [ToolCall(id=f"c{digest[:8]}", name=call["name"], arguments=call["input"])],
+                    usage,
+                )
+            reply = reply.get("answer")
+        text = reply if isinstance(reply, str) else json.dumps(reply)
+        return text, [], usage
+
+    @staticmethod
+    def _render(messages: list[dict[str, Any]]) -> tuple[str, str]:
+        system, parts = "", []
+        for msg in messages:
+            content = msg["content"]
+            if msg["role"] == "system":
+                system = content
+                continue
+            if isinstance(content, str):
+                who = "Your earlier reply" if msg["role"] == "assistant" else "User"
+                parts.append(f"{who}:\n{content}")
+                continue
+            for block in content:
+                if block["type"] == "text":
+                    parts.append(block["text"])
+                elif block["type"] == "tool_use":
+                    parts.append(f"You called {block['name']} with {json.dumps(block['input'])}")
+                elif block["type"] == "tool_result":
+                    parts.append(f"The tool returned: {block['content']}")
+        return system, "\n\n".join(parts)
+
+    @staticmethod
+    async def _query(model, system, prompt, schema):
+        import tempfile
+
+        from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, query
+
+        options = ClaudeAgentOptions(
+            model=model,
+            system_prompt=system,
+            tools=[],
+            allowed_tools=[],
+            setting_sources=[],
+            max_turns=3,  # structured output may take an extra internal turn
+            cwd=tempfile.gettempdir(),
+            output_format={"type": "json_schema", "schema": schema} if schema else None,
+        )
+        result, structured, usage, model_id = None, None, Usage(), model
+        async for message in query(prompt=prompt, options=options):
+            if isinstance(message, AssistantMessage) and message.model:
+                model_id = message.model
+            elif isinstance(message, ResultMessage):
+                if message.is_error:
+                    raise RuntimeError(
+                        f"Claude login call failed: {message.result or message.errors}"
+                    )
+                result, structured = message.result, message.structured_output
+                u = message.usage or {}
+                usage = Usage(
+                    input_tokens=int(u.get("input_tokens", 0))
+                    + int(u.get("cache_read_input_tokens", 0))
+                    + int(u.get("cache_creation_input_tokens", 0)),
+                    output_tokens=int(u.get("output_tokens", 0)),
+                )
+        if schema:
+            if structured is None:
+                try:
+                    structured = json.loads(result or "")
+                except json.JSONDecodeError:
+                    return result, usage, model_id  # not JSON: the schema check reports it
+            return structured, usage, model_id
+        return result, usage, model_id
 
 
 def gemini_tools(tools: list[dict[str, Any]] | None) -> Any:
@@ -352,7 +493,7 @@ class LLMClient:
         if self._backend_override is not None:
             return self._backend_override
         if name == "claude_sdk":
-            return ClaudeBackend()  # local login, no key
+            return ClaudeLoginBackend()  # local login through the Agent SDK
         if name == "anthropic_api":
             return ClaudeBackend(api_key=self.settings.anthropic_api_key)
         if name == "gemini":

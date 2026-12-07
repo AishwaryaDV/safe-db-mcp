@@ -1,8 +1,9 @@
 # Deploying safe-db-mcp
 
 Self-hosted on Ubuntu + nginx. Two processes sit behind nginx: the FastAPI backend
-(`/api`) and the Next.js dashboard (`/`). The backend answers live questions through the
-Claude Agent SDK, which uses the **Claude Code login on the server** — no API key.
+(`/api`) and the Next.js dashboard (`/`). The backend answers live questions with the host's
+own Anthropic API key (`anthropic_api`), falling back to Gemini when a Gemini key is set. A
+`claude login` session (`claude_sdk`) is for local development only, never a server.
 
 ## Layout
 
@@ -21,8 +22,9 @@ sudo adduser --system --group safedb
 sudo git clone <repo> /opt/safe-db-mcp && cd /opt/safe-db-mcp
 sudo chown -R safedb:safedb /opt/safe-db-mcp
 
-# Backend
+# Backend, plus the Chinook demo database it serves (data/chinook/, not in git)
 python3 -m venv .venv && .venv/bin/pip install -e .
+.venv/bin/python scripts/download_data.py --dataset chinook
 
 # Dashboard (point it at the public host, then build)
 cd web && echo "NEXT_PUBLIC_API_URL=https://safe-db-mcp.example.com" > .env.local
