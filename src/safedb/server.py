@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel
 
 from safedb import __version__, audit, db, executor
@@ -178,7 +179,12 @@ def build_server(config: AppConfig) -> MCPServer:
         database: str, table: str | None = None, sample_rows: int | None = None
     ) -> SchemaResult:
         with _audit_call(config, "describe_schema", database=database):
-            entry = config.database(database)  # raises KeyError with known names if unknown
+            try:
+                entry = config.database(database)
+            except KeyError as exc:
+                # ToolError's message reaches the client; any other exception becomes a generic
+                # "Error executing tool", and the model loses the list it needs to correct itself.
+                raise ToolError(exc.args[0]) from None
             n_samples = _clamp_sample_rows(sample_rows, config.limits.sample_rows_default)
             conn = db.open_readonly(entry.path)
             try:
@@ -186,7 +192,7 @@ def build_server(config: AppConfig) -> MCPServer:
                 if table is not None:
                     if table not in available:
                         known = ", ".join(available)
-                        raise ValueError(f"unknown table {table!r}; tables: {known}")
+                        raise ToolError(f"unknown table {table!r}; tables: {known}")
                     targets = [table]
                 else:
                     targets = available

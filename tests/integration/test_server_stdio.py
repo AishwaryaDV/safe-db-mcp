@@ -78,6 +78,19 @@ async def test_read_tools_return_chinook_data():
         assert no_samples.structured_content["tables"][0]["sample_rows"] is None
 
 
+async def test_describe_schema_errors_reach_the_client_with_the_valid_names():
+    # A plain exception would reach the client as a bare "Error executing tool describe_schema",
+    # leaving the model nothing to correct itself with (seen live: it asked for "albums").
+    async with connect() as session:
+        bad_table = await session.call_tool(
+            "describe_schema", {"database": "chinook", "table": "albums"}
+        )
+        text = bad_table.content[0].text
+        assert bad_table.is_error and "unknown table 'albums'" in text and "Album" in text
+        bad_db = await session.call_tool("describe_schema", {"database": "nope"})
+        assert bad_db.is_error and "known databases: chinook" in bad_db.content[0].text
+
+
 async def test_run_query_executes_and_blocks():
     async with connect() as session:
         ok = await session.call_tool("run_query", {"database": "chinook", "sql": "SELECT 1 AS n"})
