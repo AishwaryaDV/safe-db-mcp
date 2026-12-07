@@ -126,7 +126,7 @@ export default function TryPage() {
         <div className="space-y-3">
           <div className="card">
             <div className="text-xs uppercase text-stone-400">Answer</div>
-            <p className="mt-1">{final.answer}</p>
+            <p className="mt-1">{withBold(final.answer)}</p>
           </div>
           {final.final_sql && (
             <pre className="overflow-x-auto rounded bg-stone-100 p-3 font-mono text-xs dark:bg-stone-800">{final.final_sql}</pre>
@@ -162,5 +162,17 @@ export default function TryPage() {
         </div>
       )}
     </div>
+  );
+}
+
+// Models often mark names in **bold**. Render that as <strong>, and everything else as plain
+// text nodes (no HTML is ever injected).
+function withBold(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+      <strong key={i}>{part.slice(2, -2)}</strong>
+    ) : (
+      <span key={i}>{part}</span>
+    ),
   );
 }
