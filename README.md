@@ -5,8 +5,10 @@ A read-only [MCP](https://modelcontextprotocol.io) server that lets an AI client
 time-limited, and logged — plus an **eval harness** that measures how accurately a model
 answers benchmark questions *through* that server, and a dashboard to explore it all.
 
-<!-- TODO(demo): add demo.gif and the live link once deployed -->
-> **Live demo:** _coming soon_ · **Demo:** `docs/demo.gif` _(added at deploy)_
+> **Live demo:** _link added at deploy_ · Deploying: [`deploy/HANDOVER.md`](deploy/HANDOVER.md)
+
+![The Try page: a question in plain English, each tool call the agent makes, the answer and the
+rows it came from](docs/demo.gif)
 
 ---
 
