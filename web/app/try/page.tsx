@@ -114,7 +114,7 @@ export default function TryPage() {
               </div>
             ) : (
               <div key={i} className="font-mono text-xs text-stone-400">
-                {t.ok ? "ok" : `blocked (${t.error_type})`}
+                {t.ok !== false ? "ok" : t.error_type === "blocked" ? "blocked" : `failed (${t.error_type ?? "error"})`}
               </div>
             ),
           )}
