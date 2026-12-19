@@ -1,7 +1,8 @@
 # Phase 2: from safe SQLite server to governed database gateway
 
-Status: **planned, not started.** Phase 2 begins only after Project B (`sec-filings-qa`) has
-shipped. Phase 1 (the brief in `PROJECT_A.md`) is finished and deployed first.
+Status: **approved by the owner (2026-12-19), not started.** Project B (`sec-filings-qa`) has
+shipped and Phase 1 (the brief in `PROJECT_A.md`) is finished; Phase 1 is deployed first. The
+goal is a product a team could actually run: more usable and more robust, not more features.
 
 ## Why a Phase 2
 
@@ -80,6 +81,18 @@ Done when: the README reports these metrics, produced by a script, for at least 
 - Grow the slice (more Spider dev questions, or BIRD), keeping the fixed seed and holdout rule.
 - Report confidence intervals (bootstrap), because 26 scored questions give a wide range.
 - Compare at least two models through the same server.
+
+### Interface: a working tool, not an AI demo
+
+Any screen Phase 2 adds or changes (policy setup, keys and quotas, the audit log, attack results)
+should look like a database tool a team uses daily, not a chatbot.
+
+- Plain, dense and readable: tables, monospace SQL, clear status labels (allowed, masked,
+  filtered, blocked) and the rule that fired.
+- No AI styling: no purple gradients, glow, sparkle icons, "AI-powered" badges, chat bubbles or
+  typing animations. The model is one part of the tool, not its theme.
+- Wording says what happened ("Column masked by rule customer-email"), not what the AI "thinks".
+- Works with the keyboard, in light and dark, and on a narrow screen.
 
 ## Order and rough effort
 
